@@ -8,6 +8,8 @@ on:
       - 'Dockerfile'
       - 'pom.xml'
       - 'distro/**'
+      - 'docker-compose.yml'
+      - 'docker-compose-no-volumes.yml'
   workflow_dispatch:
     inputs:
       docker_image_tag:
@@ -190,7 +192,7 @@ jobs:
     needs: build-and-publish
     if: github.repository == 'DIGI-UW/openmrs-distro-referenceapplication' && (inputs.docker_image_tag || 'nightly') == 'nightly'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     permissions:
       contents: read
       id-token: write   # required for cosign keyless signing via OIDC
@@ -224,7 +226,14 @@ jobs:
         run: |
           backend_container_id=$(docker ps --filter ancestor=${ACT_IMAGE_NAMESPACE:-itechuw}/openmrs-reference-application-3-backend:nightly --format '{{.ID}}')
           db_container_id=$(docker ps --filter ancestor=mariadb:10.8.2 --format '{{.ID}}')
-          docker commit $backend_container_id ${ACT_IMAGE_NAMESPACE:-itechuw}/openmrs-reference-application-3-backend:nightly-with-data
+          # docker commit leaves out volumes, so the backend's data volume is copied into a layer on top.
+          # Stopped first so the search index and Initializer checksums are copied at rest
+          docker stop "$backend_container_id"
+          docker commit "$backend_container_id" backend-without-data
+          mkdir -p "$RUNNER_TEMP/backend"
+          docker cp "$backend_container_id:/openmrs/data" "$RUNNER_TEMP/backend/data"
+          printf 'FROM backend-without-data\nCOPY --chown=1001:0 data /openmrs/data\n' \
+            | docker build -t "${ACT_IMAGE_NAMESPACE:-itechuw}/openmrs-reference-application-3-backend:nightly-with-data" -f - "$RUNNER_TEMP/backend"
           docker commit $db_container_id ${ACT_IMAGE_NAMESPACE:-itechuw}/openmrs-reference-application-3-db:nightly-with-data
 
       - name: Push images
