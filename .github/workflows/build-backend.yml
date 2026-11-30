@@ -230,11 +230,10 @@ jobs:
           # Stopped first so the search index and Initializer checksums are copied at rest
           docker stop "$backend_container_id"
           docker commit "$backend_container_id" backend-without-data
-          # docker commit leaves out volumes, so the backend's data volume is copied into a layer on top.
-          mkdir -p "$RUNNER_TEMP/backend"
-          docker cp "$backend_container_id:/openmrs/data" "$RUNNER_TEMP/backend/data"
-          printf 'FROM backend-without-data\nCOPY --chown=1001:0 data /openmrs/data\n' \
-            | docker build -t "${ACT_IMAGE_NAMESPACE:-itechuw}/openmrs-reference-application-3-backend:nightly-with-data" -f - "$RUNNER_TEMP/backend"
+          # docker commit leaves out volumes, so the data volume is copied, owners kept, into a container of that image
+          data_container_id=$(docker create backend-without-data)
+          docker cp "$backend_container_id:/openmrs/data" - | docker cp -a - "$data_container_id:/openmrs"
+          docker commit "$data_container_id" "${ACT_IMAGE_NAMESPACE:-itechuw}/openmrs-reference-application-3-backend:nightly-with-data"
           docker commit $db_container_id ${ACT_IMAGE_NAMESPACE:-itechuw}/openmrs-reference-application-3-db:nightly-with-data
 
       - name: Push images
