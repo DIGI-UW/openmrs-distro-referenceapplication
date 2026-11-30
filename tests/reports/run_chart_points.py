@@ -210,6 +210,8 @@ def seed_window_cases(stack, today):
     consultation(stack, same_day, clinic, day(60) + 'T10:00:00',
                  [diagnosis(RHD), regimen(BPG_Q28, day(60)), recommendation(procedure=MITRAL_VALVE)])
     procedure(stack, same_day, clinic, day(58) + 'T10:00:00', SURGERY_TYPE, MITRAL_VALVE)
+    # The registry ranks a same-day pair by when each was saved, to the second: a second apart, or the tie goes to RHD
+    time.sleep(1.1)
     consultation(stack, same_day, clinic, day(60) + 'T10:00:00',
                  [diagnosis(CHD), recommendation({'concept': URGENCY, 'value': URGENT})])
     corrected = registrant(stack, clinic, f'{stamp} diagnosis saved later', birthdate='2010-05-01')
