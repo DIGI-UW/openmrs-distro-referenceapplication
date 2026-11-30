@@ -1,0 +1,32 @@
+# ACT's configuration mounted over a database first booted with the demo's still leaves demo data the ACT suite fails on,
+# so the backend runs the image as built, before the build job booted it, against an empty database
+services:
+  gateway:
+    image: e2e/gateway:latest
+    restart: "unless-stopped"
+    depends_on:
+      - frontend
+      - backend
+    ports:
+      - "8080:80"
+
+  frontend:
+    image: e2e/frontend:latest
+    restart: "unless-stopped"
+    depends_on:
+      - backend
+
+  backend:
+    extends:
+      file: ../../docker-compose.yml
+      service: backend
+    image: e2e/backend-unbooted:latest
+
+  db:
+    extends:
+      file: ../../docker-compose.yml
+      service: db
+
+volumes:
+  openmrs-data:
+  db-data:

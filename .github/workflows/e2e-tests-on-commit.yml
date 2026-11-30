@@ -171,7 +171,7 @@ jobs:
     # Pinned as run-e2e-tests is, until the ACT app's Playwright is checked on ubuntu-26.04
     runs-on: ubuntu-24.04
     needs: build
-    timeout-minutes: 20
+    timeout-minutes: 60
 
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
@@ -193,16 +193,16 @@ jobs:
           docker image ls -a
 
       - name: Spin up an OpenMRS Instance
-        run: docker compose up -d
+        run: docker compose -f docker-compose-act.yml up -d
         working-directory: ./tests/e2e/
 
       # The build job's frontend has no SPA_CONFIG_URLS, so the upstream suites get the default configuration
       - name: Load the ACT frontend configuration
         run: |
           # startup.sh rewrites index.html and then starts nginx
-          until docker compose exec -T frontend pgrep nginx > /dev/null; do sleep 2; done
-          docker compose exec -T frontend sed -i 's#configUrls: \[\]#configUrls: ["/openmrs/spa/config-core_demo.json"]#' /usr/share/nginx/html/index.html
-          docker compose exec -T frontend grep -q 'configUrls: \["/openmrs/spa/config-core_demo.json"\]' /usr/share/nginx/html/index.html
+          until docker compose -f docker-compose-act.yml exec -T frontend pgrep nginx > /dev/null; do sleep 2; done
+          docker compose -f docker-compose-act.yml exec -T frontend sed -i 's#configUrls: \[\]#configUrls: ["/openmrs/spa/config-core_demo.json"]#' /usr/share/nginx/html/index.html
+          docker compose -f docker-compose-act.yml exec -T frontend grep -q 'configUrls: \["/openmrs/spa/config-core_demo.json"\]' /usr/share/nginx/html/index.html
         working-directory: ./tests/e2e/
 
       - name: Checkout to the ACT app's main branch
@@ -224,7 +224,9 @@ jobs:
         run: npx playwright install chromium --with-deps
         working-directory: e2e_repo
 
+      # A first boot imports ACT's concepts, which can take half an hour on a slow runner
       - name: Wait for the OpenMRS instance to start
+        timeout-minutes: 40
         run: while [[ "$(curl -s -o /dev/null -w ''%{http_code}'' http://localhost:8080/openmrs/login.htm)" != "200" ]]; do sleep 10; done
 
       - name: Run E2E tests

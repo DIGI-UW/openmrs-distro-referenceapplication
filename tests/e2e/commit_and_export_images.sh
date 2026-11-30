@@ -20,6 +20,9 @@ gateway_container_id="$(get_container_id gateway)"
 backend_container_id="$(get_container_id backend)"
 db_container_id="$(get_container_id db)"
 
+# The ACT job boots the backend image as built, since a booted one keeps its install and Initializer checksums
+docker tag "$(docker inspect --format '{{.Image}}' "${backend_container_id}")" e2e/backend-unbooted:latest
+
 # Commit containers to explicitly named images
 docker commit "${frontend_container_id}" e2e/frontend:latest
 docker commit "${gateway_container_id}" e2e/gateway:latest
@@ -30,7 +33,7 @@ tarfile="e2e_release_env_images.tar"
 gzipfile="${tarfile}.gz"
 
 # Save the images we just created
-docker save e2e/frontend:latest e2e/gateway:latest e2e/backend:latest e2e/db:latest -o "$tarfile"
+docker save e2e/frontend:latest e2e/gateway:latest e2e/backend:latest e2e/backend-unbooted:latest e2e/db:latest -o "$tarfile"
 
 # compress and verify
 gzip -c "$tarfile" > "$gzipfile"
