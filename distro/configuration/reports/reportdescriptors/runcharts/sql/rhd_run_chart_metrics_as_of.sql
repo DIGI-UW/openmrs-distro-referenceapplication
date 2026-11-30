@@ -188,7 +188,16 @@ measure AS (
                           WHERE d.person_id = r.patient_id AND d.voided = 0
                             AND d.concept_id = (SELECT concept_id FROM concept WHERE uuid = '183fb30e-b861-5b7c-806f-7118a40f2b51')
                             AND d.value_datetime >= DATE_SUB(DATE(@endDate), INTERVAL 210 DAY)
-                            AND d.value_datetime < DATE_ADD(DATE(@endDate), INTERVAL 1 DAY))) AS seen,
+                            AND d.value_datetime < DATE_ADD(DATE(@endDate), INTERVAL 1 DAY))
+               -- or an oral adherence entry, by its Estimate Date else its encounter's day, as ACT Core dates a dose (AR-220)
+               OR EXISTS (SELECT 1 FROM obs est
+                          JOIN encounter oe ON oe.encounter_id = est.encounter_id AND oe.voided = 0
+                          LEFT JOIN obs od ON od.encounter_id = oe.encounter_id AND od.voided = 0
+                           AND od.concept_id = (SELECT concept_id FROM concept WHERE uuid = '99512ab5-208e-5c37-8f7b-8f72abe2a0db')
+                          WHERE est.person_id = r.patient_id AND est.voided = 0
+                            AND est.concept_id = (SELECT concept_id FROM concept WHERE uuid = '8edff8dc-4af6-5d0f-bf1d-8e349c7a1b15')
+                            AND COALESCE(od.value_datetime, oe.encounter_datetime) >= DATE_SUB(DATE(@endDate), INTERVAL 210 DAY)
+                            AND COALESCE(od.value_datetime, oe.encounter_datetime) < DATE_ADD(DATE(@endDate), INTERVAL 1 DAY))) AS seen,
            EXISTS (SELECT 1 FROM rhd x WHERE x.patient_id = r.patient_id) AS rhd,
            EXISTS (SELECT 1 FROM prescribed pr WHERE pr.person_id = r.patient_id) AS prescribed,
            EXISTS (SELECT 1 FROM bpg b WHERE b.person_id = r.patient_id) AS on_bpg,
