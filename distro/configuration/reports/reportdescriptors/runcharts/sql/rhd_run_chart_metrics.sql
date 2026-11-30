@@ -214,7 +214,9 @@ consultation AS (
     FROM all_consultation c
     WHERE c.encounter_datetime >= DATE_SUB(c.d, INTERVAL 365 DAY)
 ),
--- The active patients seen in the 210 days to each point: a consultation, or a screening date recorded, in them
+-- The active patients seen in the 210 days to each point: a consultation, a BPG injection, or an oral adherence
+-- entry (an Oral Adherence record with an estimate, by its Estimate Date, else its encounter's day) in them, as the
+-- Dashboard's Retained in care counts a consultation or a prophylaxis dose ACT Core knows of (AR-220)
 seen AS (
     SELECT DISTINCT r.d, r.patient_id
     FROM registrant r
@@ -228,6 +230,17 @@ seen AS (
      AND dt.concept_id = (SELECT concept_id FROM concept WHERE uuid = '183fb30e-b861-5b7c-806f-7118a40f2b51')
      AND dt.value_datetime >= DATE_SUB(r.d, INTERVAL 210 DAY) AND dt.value_datetime < DATE_ADD(r.d, INTERVAL 1 DAY)
     WHERE r.active
+    UNION
+    SELECT DISTINCT r.d, r.patient_id
+    FROM registrant r
+    JOIN obs est ON est.person_id = r.patient_id AND est.voided = 0
+     AND est.concept_id = (SELECT concept_id FROM concept WHERE uuid = '8edff8dc-4af6-5d0f-bf1d-8e349c7a1b15')
+    JOIN encounter oe ON oe.encounter_id = est.encounter_id AND oe.voided = 0
+    LEFT JOIN obs od ON od.encounter_id = oe.encounter_id AND od.voided = 0
+     AND od.concept_id = (SELECT concept_id FROM concept WHERE uuid = '99512ab5-208e-5c37-8f7b-8f72abe2a0db')
+    WHERE r.active
+      AND COALESCE(od.value_datetime, oe.encounter_datetime) >= DATE_SUB(r.d, INTERVAL 210 DAY)
+      AND COALESCE(od.value_datetime, oe.encounter_datetime) < DATE_ADD(r.d, INTERVAL 1 DAY)
 ),
 -- Each registrant's measures as of each point
 measure AS (
