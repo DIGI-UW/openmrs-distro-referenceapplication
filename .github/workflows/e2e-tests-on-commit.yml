@@ -102,6 +102,8 @@ jobs:
             owner: DIGI-UW
             compose: docker-compose-act.yml
             act: true
+            # The server runs in production's time zone; a UTC browser is a day behind it from 21:00 to midnight UTC
+            tz: Africa/Kampala
 
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
@@ -162,6 +164,8 @@ jobs:
       - name: Run E2E tests
         run: yarn playwright test
         working-directory: e2e_repo
+        env:
+          TZ: ${{ matrix.tz || 'UTC' }}
 
       - name: Upload Report
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
