@@ -2,7 +2,8 @@
 """
 Checks the RHD forms refuse impossible numbers as ACT 2.0 did (AR-199): LVEF 0 to 100, ICU stay, ventilation and
 bypass times not negative, and Birth Weight a number from 0 to 7 kg, on both the form question and the concept, with
-a birth weight saved as text before still shown, read-only.
+a birth weight saved as text before still shown, read-only. An INR value is 0.1 to 99 on the form and 0 to 99 on the
+concept.
 
 Usage: python3 tests/frontend/form_ranges.py
 """
@@ -18,6 +19,7 @@ VENTILATION_TIME = '26f8371b-ef08-5a2d-ab3d-88d384b142a5'
 BYPASS_TIME = '6acafff7-7a23-50e6-8bca-24d8fc77c87d'
 BIRTH_WEIGHT_KG = '2a6c28f9-6845-558b-b2a1-3efbb8f123ff'
 BIRTH_WEIGHT_TEXT = '864deea0-d006-559e-b5fb-5b26c4c56fa5'
+INR = '161482AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
 
 
 def questions(form):
@@ -60,6 +62,9 @@ class FormsSetTheRanges(unittest.TestCase):
     def test_birth_weight_is_a_number_in_kg(self):
         self.assertRange(questions('rhd_pregnancy.json')['birth_weight_kg'], BIRTH_WEIGHT_KG, '0', '7')
 
+    def test_inr_value(self):
+        self.assertRange(questions('rhd_inr_monitoring.json')['inr'], INR, '0.1', '99')
+
     def test_a_text_birth_weight_saved_before_still_shows(self):
         pregnancy = questions('rhd_pregnancy.json')
         ids = list(pregnancy)
@@ -86,6 +91,7 @@ class ConceptsSetTheRanges(unittest.TestCase):
         self.assertAbsolute(VENTILATION_TIME, '0')
         self.assertAbsolute(BYPASS_TIME, '0')
         self.assertAbsolute(BIRTH_WEIGHT_KG, '0', '7')
+        self.assertAbsolute(INR, '0', '99')
 
     def test_birth_weight_in_kg_with_decimals(self):
         row = self.concepts[BIRTH_WEIGHT_KG]
