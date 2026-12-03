@@ -46,6 +46,10 @@ class ChartMenuOrder(unittest.TestCase):
     def test_lists_every_added_link(self):
         self.assertLessEqual(set(slot()['add']), set(slot()['order']))
 
+    def test_adds_only_dashboard_links(self):
+        # The chart reads every extension in this slot as a dashboard, and logs an error for one that is not.
+        self.assertEqual([i for i in slot()['add'] if not i.endswith('-dashboard-link')], [])
+
 
 if __name__ == '__main__':
     unittest.main()

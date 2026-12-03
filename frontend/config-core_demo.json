@@ -70,8 +70,7 @@
           "act-research-dashboard-link",
           "act-consultations-dashboard-link",
           "act-medications-dashboard-link",
-          "act-inr-reviews-dashboard-link",
-          "act-clinicians-only-note"
+          "act-inr-reviews-dashboard-link"
         ],
         "remove": [
           "patient-orders-summary-dashboard",
@@ -97,8 +96,7 @@
           "test-results-summary-dashboard",
           "encounters-summary-dashboard",
           "act-research-dashboard-link",
-          "programs-summary-dashboard",
-          "act-clinicians-only-note"
+          "programs-summary-dashboard"
         ],
         "configure": {
           "test-results-summary-dashboard": {
