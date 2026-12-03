@@ -46,8 +46,8 @@ class ChartMenuOrder(unittest.TestCase):
     def test_lists_every_added_link(self):
         self.assertLessEqual(set(slot()['add']), set(slot()['order']))
 
-    def test_adds_only_dashboard_links(self):
-        # The chart reads every extension in this slot as a dashboard, and logs an error for one that is not.
+    def test_adds_only_ids_named_as_act_dashboard_links(self):
+        # Stops adding a non-dashboard ACT extension, which the chart logs an error for; checks the id's name, not its meta.
         self.assertEqual([i for i in slot()['add'] if not i.endswith('-dashboard-link')], [])
 
 
