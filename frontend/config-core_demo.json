@@ -282,7 +282,9 @@
     "Translation overrides": {
       "en": {
         "givenNameRequired": "First Name is required",
-        "familyNameRequired": "Family Name is required"
+        "familyNameRequired": "Family Name is required",
+        "relationshipsSection": "Family and caregivers already in ACT",
+        "addRelationshipButtonText": "Link a person already in ACT"
       }
     },
     "sections": [
