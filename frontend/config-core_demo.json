@@ -274,8 +274,15 @@
       "fdd6f720-743b-57fc-915a-87c0f571097b",
       "060a2595-da89-5509-8cf4-645a8e50ad8a"
     ],
+    "fieldConfigurations": {
+      "name": {
+        "allowUnidentifiedPatients": false
+      }
+    },
     "Translation overrides": {
       "en": {
+        "givenNameRequired": "First Name is required",
+        "familyNameRequired": "Family Name is required",
         "relationshipsSection": "Family and caregivers already in ACT",
         "addRelationshipButtonText": "Link a person already in ACT"
       }
