@@ -58,7 +58,16 @@ def must(result, what):
 
 TODAY = datetime.date.today()
 def D(n): return TODAY - datetime.timedelta(days=n)
-def iso(d, hour=9): return f"{d.isoformat()}T{hour:02d}:00:00.000+0300"
+EAT = datetime.timezone(datetime.timedelta(hours=3))
+def iso(d, hour=9):
+    """d at the hour, East Africa Time. OpenMRS refuses an encounter dated after now, so on today's date an hour still
+    to come is moved back to just before now: a run before 09:00 otherwise fails at the first same-day encounter. The
+    later the hour, the closer to now, so a visit still starts before its encounter."""
+    at = datetime.datetime(d.year, d.month, d.day, hour, tzinfo=EAT)
+    now = datetime.datetime.now(EAT).replace(second=0, microsecond=0)
+    if at > now:
+        at = max(datetime.datetime(d.year, d.month, d.day, tzinfo=EAT), now - datetime.timedelta(minutes=24 - hour))
+    return at.strftime("%Y-%m-%dT%H:%M:00.000+0300")
 
 ACIMI="73e6a40f-b1b2-5dcc-883e-70ac8a8f4703"; AKUNA="9aacad7c-bbc5-5669-977d-4c20e31aa6e8"; KITMAT="96f0e6ec-228c-58a2-940d-d1be2f9cbe1c"
 UHI="5b5f6fb2-eb04-5d3b-a9cd-acea2027f5ad"; GULU="029d10e9-db48-5f6f-a8e8-74a647c66455"; LIRA="292284c9-3d3a-57cc-bd4e-e7f6431460bd"
