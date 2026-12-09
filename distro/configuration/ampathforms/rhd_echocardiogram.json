@@ -463,7 +463,7 @@
               }
             },
             {
-              "label": "Is patient suitable for BAV?",
+              "label": "Is patient suitable for mitral balloon valvuloplasty?",
               "id": "is_patient_suitable_for_bav",
               "type": "obs",
               "questionOptions": {
