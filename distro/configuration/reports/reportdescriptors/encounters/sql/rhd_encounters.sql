@@ -3,6 +3,9 @@
 -- One row per encounter across all RHD encounter types.
 -- Parameters: @startDate, @endDate
 -- =============================================================================
+SET @endDate = COALESCE(@endDate, CURDATE());
+SET @startDate = COALESCE(@startDate, DATE_SUB(@endDate, INTERVAL 12 MONTH));
+
 SELECT
     rhd_id.identifier                                                   AS rhd_id,
     CONCAT(pn.given_name, ' ', pn.family_name)                          AS patient_name,

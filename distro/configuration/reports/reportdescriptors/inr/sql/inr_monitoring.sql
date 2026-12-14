@@ -13,6 +13,8 @@
 --   INR Value:     161482AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
 -- Parameters:     @startDate, @endDate
 -- =============================================================================
+SET @endDate = COALESCE(@endDate, CURDATE());
+SET @startDate = COALESCE(@startDate, DATE_SUB(@endDate, INTERVAL 12 MONTH));
 
 SELECT
     pid.identifier                                          AS rhd_id,

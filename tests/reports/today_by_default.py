@@ -6,7 +6,7 @@ browser whose clock is on another day still sees the patients registered today.
 It registers a patient at a new test clinic, which ACT Core enrols at the server's time, then asserts that the RHD Patient
 List and the Dashboard's registrants list and count them with no endDate, and that an endDate of yesterday leaves them out.
 For every report the app calls without a date it also asserts that the rows match those for today's date in the clinics'
-time zone (and, for the screening and instance reports, the app's default ranges ending today).
+time zone (and, for the screening, instance and Reports page reports, the app's default ranges ending today).
 
 Usage: python3 tests/reports/today_by_default.py [--base http://localhost/openmrs] [--user admin] [--password ...]
        [--zone Africa/Kampala]
@@ -38,6 +38,11 @@ AS_OF_NOW = {
     'RHD Screening Diagnoses': SCREENING_DIAGNOSES,
 }
 INSTANCE_KPIS = '6494be01-b4ae-46af-8d7f-058a2f95c115'
+REPORTS_PAGE = {
+    'RHD Visits Report': 'b2c3d4e5-f6a7-8901-abcd-234567890abc',
+    'RHD Encounters Export': 'd4e5f6a7-b8c9-0123-def0-456789012cde',
+    'RHD INR Monitoring Export': 'd3a1f2b4-7c8e-4f90-b123-456789abcdef',
+}
 
 
 def rows_or_error(stack, report, **params):
@@ -54,7 +59,20 @@ def rows_or_error(stack, report, **params):
 
 
 def canonical(rows):
-    return rows if isinstance(rows, str) else sorted(json.dumps(row, sort_keys=True, default=str) for row in rows)
+    # The visits report joins a visit's encounter types in time order, which leaves the order of a tie to MySQL.
+    def held(row):
+        types = row.get('encounter_types')
+        return {**row, 'encounter_types': sorted(types.split('; '))} if isinstance(types, str) else row
+
+    return rows if isinstance(rows, str) else sorted(json.dumps(held(row), sort_keys=True, default=str) for row in rows)
+
+
+def months_before(day, months):
+    """The day `months` months before, on the month's last day where it has no such day, as MySQL's DATE_SUB."""
+    month = day.year * 12 + day.month - 1 - months
+    year, month = divmod(month, 12)
+    following = datetime.date(year + (month + 1) // 12, (month + 1) % 12 + 1, 1)
+    return datetime.date(year, month + 1, min(day.day, (following - datetime.timedelta(days=1)).day))
 
 
 def main():
@@ -104,6 +122,13 @@ def main():
 
     for name, report, days in (('RHD Dashboard Screening', SCREENING, 364), ('RHD Instance KPIs', INSTANCE_KPIS, 6)):
         start = (today - datetime.timedelta(days=days)).isoformat()
+        undated = rows_or_error(stack, report)
+        dated = rows_or_error(stack, report, startDate=start, endDate=today.isoformat())
+        if canonical(undated) != canonical(dated):
+            failures.append(f'{name}: no dates gives {undated!r:.200}, not the rows for {start} to {today}')
+
+    for name, report in REPORTS_PAGE.items():
+        start = months_before(today, 12).isoformat()
         undated = rows_or_error(stack, report)
         dated = rows_or_error(stack, report, startDate=start, endDate=today.isoformat())
         if canonical(undated) != canonical(dated):

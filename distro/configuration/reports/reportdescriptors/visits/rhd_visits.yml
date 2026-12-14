@@ -6,9 +6,11 @@ parameters:
   - key: startDate
     type: java.util.Date
     label: "Start Date"
+    required: false
   - key: endDate
     type: java.util.Date
     label: "End Date"
+    required: false
 datasets:
   - key: visitsData
     type: sql
