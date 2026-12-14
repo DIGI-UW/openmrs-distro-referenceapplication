@@ -17,8 +17,9 @@ Safe to run again. Dates are relative to the day it runs, so a fresh run gives t
   python3 scripts/seed_act_demo.py --population 0  # only the 26 scenarios (default --population 180, and the cohort)
   python3 scripts/seed_act_demo.py --url https://demo.example.org --user admin --password ...
 
-Test users (password Act12345 unless --user-password): cc community clinician, dc data clerk,
-cl clinician, sa site administrator (Acimi HCIII), ia instance administrator, ga global administrator.
+Test users, as docs/act3-user-accounts.md lists them (each password is the username capitalised plus 123, unless
+--user-password gives one for all): communityClinician, dataClerk and siteAdmin at Acimi HCIII, clinician at Uganda
+Heart Institute, instanceAdmin and globalAdmin.
 Needs only the Python 3 standard library.
 """
 import argparse, base64, datetime, json, sys, time, urllib.error, urllib.request
@@ -654,9 +655,14 @@ def void_seeded():
     print(f"voided {len(uuids)} seeded patients")
 
 STUDY_ID = "7840ba5d-d927-52d6-907b-dd070bea6626"
-ROLES = {"cc":("Community Clinician","b9ab4b76-e7b9-46a7-b4ec-5b7fdd8fa540"), "dc":("Data Clerk","61e9bb28-11df-4df1-965d-11ef928d5239"),
-         "cl":("Clinician","60625a0c-3cea-4fe5-b6ca-615c743ad9d4"), "sa":("Site Administrator","a1295a20-7273-4339-b5df-2f8a3a841c77"),
-         "ia":("Instance Administrator","07a7affa-b7de-46d9-9faa-aac4ef2eccba"), "ga":("Global Administrator","c95f35f4-0422-46a3-a593-a6615fab90bc")}
+# The usernames and passwords of docs/act3-user-accounts.md.
+ROLES = {"communityClinician":("Community Clinician","b9ab4b76-e7b9-46a7-b4ec-5b7fdd8fa540"),
+         "dataClerk":("Data Clerk","61e9bb28-11df-4df1-965d-11ef928d5239"),
+         "clinician":("Clinician","60625a0c-3cea-4fe5-b6ca-615c743ad9d4"),
+         "siteAdmin":("Site Administrator","a1295a20-7273-4339-b5df-2f8a3a841c77"),
+         "instanceAdmin":("Instance Administrator","07a7affa-b7de-46d9-9faa-aac4ef2eccba"),
+         "globalAdmin":("Global Administrator","c95f35f4-0422-46a3-a593-a6615fab90bc")}
+def password_for(username): return ARGS.user_password or username[0].upper() + username[1:] + "123"
 
 def users():
     for username, (label, role) in ROLES.items():
@@ -672,9 +678,9 @@ def users():
             else:
                 print(f"user {username} exists")
         else:
-            clinics = {"cc": ACIMI, "dc": ACIMI, "cl": UHI, "sa": ACIMI}.get(username)
+            clinics = {"communityClinician": ACIMI, "dataClerk": ACIMI, "clinician": UHI, "siteAdmin": ACIMI}.get(username)
             user = must(call("POST", "/user", {
-                "username": username, "password": ARGS.user_password, "roles": [role],
+                "username": username, "password": password_for(username), "roles": [role],
                 "person": {"names": [{"givenName": "Test", "familyName": label}], "gender": "F"},
                 "userProperties": {"actcore.clinics": clinics} if clinics else {}}), f"user {username}")
             print(f"user {username} ({label}) created")
@@ -712,7 +718,7 @@ def main():
     parser.add_argument("--url", default="http://localhost", help="the stack's base URL (default http://localhost)")
     parser.add_argument("--user", default="admin")
     parser.add_argument("--password", default="Admin123")
-    parser.add_argument("--user-password", default="Act12345", help="password for the cc, dc, cl, sa, ia and ga test users")
+    parser.add_argument("--user-password", help="one password for all the test users (default: each user's own, as in docs/act3-user-accounts.md)")
     parser.add_argument("--reset", action="store_true", help="void the seeded patients first, then seed afresh")
     parser.add_argument("--reset-only", action="store_true", help="only void the seeded patients")
     parser.add_argument("--population", type=int, default=180, help="how many more generated patients to add (default 180, 0 for none)")
