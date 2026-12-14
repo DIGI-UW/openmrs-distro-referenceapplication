@@ -81,6 +81,8 @@ def main():
         failures.append(f'RHD Patient List with no endDate does not list the patient registered today: {registry!r:.200}')
     if listed(rows_or_error(stack, REGISTRY, startDate='1900-01-01', endDate=yesterday.isoformat())):
         failures.append(f'RHD Patient List with endDate {yesterday} lists the patient registered today')
+    if canonical(registry) != canonical(rows_or_error(stack, REGISTRY, startDate='1900-01-01', endDate=today.isoformat())):
+        failures.append(f'RHD Patient List: no endDate gives {registry!r:.200}, not the rows for {today}')
 
     def active_at_clinic(**dates):
         rows = rows_or_error(stack, REGISTRANTS, cardiacClinic=clinic, **dates)
