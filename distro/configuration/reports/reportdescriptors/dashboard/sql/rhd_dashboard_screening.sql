@@ -9,6 +9,9 @@
 -- patients when set; @clinics, location uuids separated by commas, counting only the patients either of whose clinics
 -- is one of them.
 -- =============================================================================
+SET @endDate = COALESCE(@endDate, CURDATE());
+SET @startDate = COALESCE(@startDate, DATE_SUB(@endDate, INTERVAL 364 DAY));
+
 WITH registered AS (
     -- Each patient's latest RHD Registry enrolment, when it started in the period, as the RHD Patient List reads it
     SELECT pp.patient_id, pp.date_enrolled, p.gender, p.birthdate

@@ -6,9 +6,11 @@ parameters:
   - key: startDate
     type: java.util.Date
     label: "Registered from"
+    required: false
   - key: endDate
     type: java.util.Date
     label: "Registered to"
+    required: false
   - key: cardiacClinic
     type: java.lang.String
     label: "Cardiac clinic (location uuid)"

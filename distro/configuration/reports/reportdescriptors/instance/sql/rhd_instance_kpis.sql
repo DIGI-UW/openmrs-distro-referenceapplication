@@ -3,6 +3,9 @@
 -- One row of counts for the Instance dashboard, so the page downloads no patient rows to show them.
 -- Parameters: @startDate, @endDate (the forms' own dates, as the RHD Encounters Export filters them)
 -- =============================================================================
+SET @endDate = COALESCE(@endDate, CURDATE());
+SET @startDate = COALESCE(@startDate, DATE_SUB(@endDate, INTERVAL 6 DAY));
+
 WITH on_registry AS (
     -- On the registry now, as the RHD Patient List and ACT's lists count it: the patient's latest RHD Registry
     -- enrolment, not completed, and alive.

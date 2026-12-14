@@ -12,6 +12,8 @@
 -- Parameters: @endDate; @cardiacClinic and @primaryCareClinic, location uuids, each counting only its patients when set
 -- @clinics, location uuids separated by commas, counting only the patients either of whose clinics is one of them
 -- =============================================================================
+SET @endDate = COALESCE(@endDate, CURDATE());
+
 WITH scr_active AS (
     SELECT DISTINCT pp.patient_id
     FROM patient_program pp

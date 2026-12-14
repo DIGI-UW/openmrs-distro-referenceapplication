@@ -4,6 +4,8 @@
 -- the same CTEs, so a figure's rows equal its count; tests/reports/dashboard_totals.py checks that they do.
 -- Parameters: those of rhd_care_cascade.sql, and @step
 -- =============================================================================
+SET @endDate = COALESCE(@endDate, CURDATE());
+
 WITH rhd_active AS (
     SELECT DISTINCT pp.patient_id
     FROM patient_program pp

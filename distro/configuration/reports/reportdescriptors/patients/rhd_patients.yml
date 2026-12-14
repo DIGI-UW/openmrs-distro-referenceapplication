@@ -9,6 +9,7 @@ parameters:
   - key: endDate
     type: java.util.Date
     label: "Enrolled to"
+    required: false
 datasets:
   - key: patientData
     type: sql

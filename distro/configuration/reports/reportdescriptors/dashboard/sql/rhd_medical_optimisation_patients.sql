@@ -4,6 +4,8 @@
 -- the same CTEs, so a figure's rows equal its count; tests/reports/dashboard_totals.py checks that they do.
 -- Parameters: those of rhd_medical_optimisation.sql, and @measure, @outcome
 -- =============================================================================
+SET @endDate = COALESCE(@endDate, CURDATE());
+
 WITH active AS (
     SELECT DISTINCT pp.patient_id
     FROM patient_program pp

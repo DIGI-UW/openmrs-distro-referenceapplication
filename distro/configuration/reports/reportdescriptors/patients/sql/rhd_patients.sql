@@ -3,6 +3,8 @@
 -- One row per patient enrolled in the RHD Registry program, from their latest enrollment.
 -- Parameters: @startDate, @endDate  (program enrollment date range)
 -- =============================================================================
+SET @endDate = COALESCE(@endDate, CURDATE());
+
 SELECT
     -- Identifiers
     MAX(rhd_id.identifier)                                          AS rhd_id,

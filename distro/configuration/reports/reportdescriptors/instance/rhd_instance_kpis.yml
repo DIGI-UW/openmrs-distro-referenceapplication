@@ -6,9 +6,11 @@ parameters:
   - key: startDate
     type: java.util.Date
     label: "Forms dated from"
+    required: false
   - key: endDate
     type: java.util.Date
     label: "Forms dated to"
+    required: false
 datasets:
   - key: instanceKpis
     type: sql

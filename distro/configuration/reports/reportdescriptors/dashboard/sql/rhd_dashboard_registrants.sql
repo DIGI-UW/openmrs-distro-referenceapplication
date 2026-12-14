@@ -7,6 +7,8 @@
 -- @category, an answer uuid of Category at Diagnosis, counting only the active registrants whose latest diagnosis has it
 -- in the sex, age and disease rows.
 -- =============================================================================
+SET @endDate = COALESCE(@endDate, CURDATE());
+
 WITH registrant AS (
     -- Each patient's latest RHD Registry enrolment by the end date, as the RHD Patient List lists one row per patient
     SELECT pp.patient_program_id, pp.patient_id, pp.date_completed, p.gender, p.birthdate, p.dead, p.death_date

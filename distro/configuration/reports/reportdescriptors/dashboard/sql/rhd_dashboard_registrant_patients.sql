@@ -5,6 +5,8 @@
 -- Parameters: those of rhd_dashboard_registrants.sql, and @breakdown, @label. @category limits sex, age and disease
 -- figures only, as it limits those rows of the counts.
 -- =============================================================================
+SET @endDate = COALESCE(@endDate, CURDATE());
+
 WITH registrant AS (
     -- Each patient's latest RHD Registry enrolment by the end date, as the RHD Patient List lists one row per patient
     SELECT pp.patient_program_id, pp.patient_id, pp.date_completed, p.gender, p.birthdate, p.dead, p.death_date

@@ -4,6 +4,8 @@
 -- the same CTEs, so a figure's rows equal its count; tests/reports/dashboard_totals.py checks that they do.
 -- Parameters: those of rhd_dashboard_waitlist.sql, and @breakdown, @procedure, @urgency
 -- =============================================================================
+SET @endDate = COALESCE(@endDate, CURDATE());
+
 WITH clinic_patient AS (
     -- Patients at the clinics chosen
     SELECT p.person_id, p.dead, p.death_date
