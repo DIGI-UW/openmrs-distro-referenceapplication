@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
 Checks that choosing Other on a medication, interventional recommendation, allergy, INR indication, chronic health
-condition or reason for admission (AR-261) opens a text field for what it is, as ACT 2.0 did and #125 did for BPG and adherence (AR-205): the field
-follows its question in the same group, shows only for Other, carries the previous value when its question does,
-and is a Text concept of its own in its section's set.
+condition or reason for admission (AR-261) opens a text field for what it is, as ACT 2.0 did and #125 did for BPG and
+adherence (AR-205): the field follows its question in the same group, shows only for Other, carries the previous value
+when its question does, and is a Text concept of its own in its section's set.
 
 Usage: python3 tests/frontend/forms_other_fields.py
 """

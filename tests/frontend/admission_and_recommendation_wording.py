@@ -65,7 +65,7 @@ class ReasonForAdmission(unittest.TestCase):
 
 
 class InterventionalRecommendationSaysOther(unittest.TestCase):
-    def test_both_lists_label_other_with_field_to_complete_other(self):
+    def test_both_lists_say_other(self):
         labelled = [
             (q['id'], a['label'])
             for q in questions(form('rhd_consultation.json'))
@@ -74,7 +74,10 @@ class InterventionalRecommendationSaysOther(unittest.TestCase):
         ]
         self.assertEqual(
             labelled,
-            [('interventional_recommendation_surgery', 'Other'), ('interventional_recommendation_catheterization', 'Other')],
+            [
+                ('interventional_recommendation_surgery', 'Other'),
+                ('interventional_recommendation_catheterization', 'Other'),
+            ],
         )
 
 
