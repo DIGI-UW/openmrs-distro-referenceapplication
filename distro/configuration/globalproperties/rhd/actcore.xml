@@ -141,6 +141,10 @@
 			<value>1732AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA</value>
 		</globalProperty>
 		<globalProperty>
+			<property>actcore.consultation.encounterType</property>
+			<value>c2503561-c00d-5460-8157-43d594472b4a</value>
+		</globalProperty>
+		<globalProperty>
 			<property>actcore.forms.femaleOnly</property>
 			<value>a4f9103b-8396-3087-8cf4-e91610ec7c2d</value>
 		</globalProperty>
