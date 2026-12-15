@@ -61,7 +61,7 @@ f2f96d8b-47bb-56a0-9815-b0f6d1003589,,ACT-RHD:moderately_decreased,Moderately de
 84ab709b-370e-5922-810e-08a2d9a6fac1,,ACT-RHD:once_a_day,Once a day,,,Misc,N/A,,,
 312791b9-ea05-5b72-bbf1-78e45eeefe49,,ACT-RHD:or_severe_mitral_regurgitation,Or severe mitral regurgitation,,,Misc,N/A,,,
 45efbbdc-bf9b-58dc-a49d-44641bae590c,,ACT-RHD:oral_penicillin,Oral penicillin,,,Misc,N/A,,,
-4ff41d80-a6f6-5e65-b20a-66b31ce1baa6,,ACT-RHD:other_with_field_to_complete,Other (with field to complete),,,Misc,N/A,,,
+4ff41d80-a6f6-5e65-b20a-66b31ce1baa6,,ACT-RHD:other_with_field_to_complete,Other procedure,,"renamed to Other procedure, the name saved recommendations show (AR-261)",Misc,N/A,,,
 50bd5eb9-aa34-52f3-bdb5-605d63df9832,,ACT-RHD:other_catheter_based_intervention,Other catheter-based intervention,,,Misc,N/A,,,
 0c06494e-22e8-55c7-b06f-aff1a08939a4,,ACT-RHD:other_legal_guardian,Other legal guardian,,,Misc,N/A,,,
 d1a78b6e-b7a3-5ccb-892e-0e86c15b9b84,,ACT-RHD:outreach_visit,Outreach visit,,,Misc,N/A,,,
