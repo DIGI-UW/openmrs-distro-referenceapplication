@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Checks that choosing Other on a medication, interventional recommendation, allergy, INR indication or chronic health
-condition opens a text field for what it is, as ACT 2.0 did and #125 did for BPG and adherence (AR-205): the field
+Checks that choosing Other on a medication, interventional recommendation, allergy, INR indication, chronic health
+condition or reason for admission (AR-261) opens a text field for what it is, as ACT 2.0 did and #125 did for BPG and adherence (AR-205): the field
 follows its question in the same group, shows only for Other, carries the previous value when its question does,
 and is a Text concept of its own in its section's set.
 
@@ -23,6 +23,7 @@ OTHER_INTERVENTIONAL = '1a1c54ad-632f-5be0-a78a-6f6d6401c059'
 OTHER_ALLERGY = '9afb116d-e840-5dda-995f-aea75491675b'
 OTHER_INR_INDICATION = 'edc5a6a1-e3b5-5273-9cab-8769f9db22ea'
 OTHER_CONDITION = 'fa9214bd-7b36-57ab-836d-a2eaf7898bbe'
+OTHER_ADMISSION_REASON = '8592b25b-82ae-5def-b389-939819fb53ee'
 
 # (form, question the field follows, field id, its concept, hide expression)
 FIELDS = [
@@ -39,6 +40,8 @@ FIELDS = [
      f"indication_inr_monitoring !== '{OTHER}'"),
     ('rhd_consultation.json', 'chronicHealthCondition', 'other_chronic_health_condition', OTHER_CONDITION,
      f"chronicHealthCondition !== '{OTHER}'"),
+    ('rhd_hospital.json', 'reason_for_admission', 'other_reason_for_admission', OTHER_ADMISSION_REASON,
+     f"reason_for_admission !== '{OTHER}'"),
 ]
 
 # (set, the question concept the new one follows, the new concept)
@@ -47,6 +50,7 @@ SET_MEMBERS = [
     ('1179ec8f-364e-54a0-ab1a-e958db6bd371', 'd80478b2-4ed2-5d93-a604-6b5b50dab441', OTHER_CONDITION),
     ('01f4aca2-e29e-58b9-a92a-4d2d987d5fe0', 'ce93d393-1df5-587f-bf11-c373eac2ccf4', OTHER_INTERVENTIONAL),
     ('878f91cc-af76-568e-a9bd-b3a18119d367', '6e8ed53f-15e6-5b00-9ed0-44b11bd2d638', OTHER_INR_INDICATION),
+    ('b49bf2cf-0b9a-5b4f-8c78-e3f58a7f8104', 'e60fcf3b-1057-5d1f-a8be-679411b48ba9', OTHER_ADMISSION_REASON),
 ]
 
 

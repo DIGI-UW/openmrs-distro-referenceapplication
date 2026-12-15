@@ -1332,7 +1332,7 @@
                         "conceptMappings": []
                       },
                       {
-                        "label": "Other (with field to complete)",
+                        "label": "Other",
                         "concept": "4ff41d80-a6f6-5e65-b20a-66b31ce1baa6",
                         "conceptMappings": []
                       }
@@ -1441,7 +1441,7 @@
                         "conceptMappings": []
                       },
                       {
-                        "label": "Other (with field to complete)",
+                        "label": "Other",
                         "concept": "4ff41d80-a6f6-5e65-b20a-66b31ce1baa6",
                         "conceptMappings": []
                       }
