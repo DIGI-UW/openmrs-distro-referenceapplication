@@ -283,6 +283,9 @@
       "en": {
         "givenNameRequired": "First Name is required",
         "familyNameRequired": "Family Name is required",
+        "birthdateLabelText": "Date of birth",
+        "yearsEstimatedLabelText": "Estimated age in years",
+        "relationshipsLabelText": "Family and caregivers already in ACT",
         "relationshipsSection": "Family and caregivers already in ACT",
         "addRelationshipButtonText": "Link a person already in ACT"
       }
