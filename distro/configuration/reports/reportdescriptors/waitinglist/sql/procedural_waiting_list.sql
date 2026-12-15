@@ -6,6 +6,7 @@
 -- =============================================================================
 SELECT
     MAX(rhd_id.identifier)                                          AS rhd_id,
+    MAX(CONCAT(pn.given_name, ' ', pn.family_name))                 AS full_name,
     p.gender                                                        AS sex,
     p.birthdate                                                     AS date_of_birth,
     TIMESTAMPDIFF(YEAR, p.birthdate, CURDATE())                     AS age_years,
@@ -99,6 +100,7 @@ LEFT JOIN patient_identifier rhd_id
     ON rhd_id.patient_id = p.person_id AND rhd_id.voided = 0
     AND rhd_id.identifier_type = (SELECT patient_identifier_type_id FROM patient_identifier_type
                                    WHERE uuid = '240f85fa-46e1-540e-9234-2796c623f7ea')
+LEFT JOIN person_name pn ON pn.person_id = p.person_id AND pn.voided = 0 AND pn.preferred = 1
 -- The address hierarchy keeps the district in state_province
 LEFT JOIN person_address addr ON addr.person_id = p.person_id AND addr.voided = 0 AND addr.preferred = 1
 LEFT JOIN person_attribute pa_primary
