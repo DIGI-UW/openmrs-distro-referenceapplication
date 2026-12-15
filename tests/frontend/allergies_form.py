@@ -28,6 +28,21 @@ NO_KNOWN_ALLERGIES = '160557AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
 PENICILLIN = {'149071AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', 'b4e6c064-ab4f-5ee4-9837-094731ee23d4'}
 # Initializer names an ampath form by this uuid, its name and its version.
 AMPATH_FORMS_UUID = '794c4598-ab82-47ca-8d18-483a8abe6f4f'
+FULL_DATE_FROM_BIRTH = (
+    '!isEmpty(myValue) && (isNaN(new Date(myValue).getTime()) '
+    '|| !isEmpty(patient.birthDate) && isDateBefore(new Date(myValue), patient.birthDate))'
+)
+
+
+def date_validators(name):
+    return [
+        {'type': 'date', 'allowFutureDates': 'false'},
+        {
+            'type': 'js_expression',
+            'failsWhenExpression': FULL_DATE_FROM_BIRTH,
+            'message': f'Enter the full {name}. It cannot be before the date of birth',
+        },
+    ]
 
 
 def every_question(items):
@@ -86,12 +101,12 @@ class AllergiesForm(unittest.TestCase):
         self.assertTrue(added['required'])
         self.assertEqual(added['questionOptions']['concept'], DATE_ADDED)
         self.assertEqual(added['questionOptions']['calculate']['calculateExpression'], "mode === 'enter' ? today() : null")
-        self.assertEqual(added['validators'], [{'type': 'date', 'allowFutureDates': 'false'}])
+        self.assertEqual(added['validators'], date_validators('date added'))
 
     def test_date_resolved_is_not_in_the_future_and_may_precede_the_date_added(self):
         # Date Added defaults to today, and resolving a consultation's allergy records it anew with a past date.
         resolved = by_id(ALLERGIES)['dateResolved_allergy']
-        self.assertEqual(resolved['validators'], [{'type': 'date', 'allowFutureDates': 'false'}])
+        self.assertEqual(resolved['validators'], date_validators('date resolved'))
 
     def test_no_known_allergies_is_an_answer_without_reactions_or_a_date_resolved(self):
         qs = {q['id']: q for q in questions(ALLERGIES)}
