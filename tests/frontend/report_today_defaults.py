@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """
 Checks the report defaults of AR-192: each report the ACT app may call with no endDate takes the server's today, and a
-start the app may also leave out defaults to its range before that end. The reporting REST module fills a missing
-parameter's default in the order the descriptor declares them, so a default that refers to another parameter must come
-after it.
+start the app may also leave out defaults to its range before that end. A default that refers to another parameter is
+declared after it, so each descriptor reads in the order its defaults are worked out.
 
 Usage: python3 tests/frontend/report_today_defaults.py
 """
