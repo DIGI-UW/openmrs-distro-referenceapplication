@@ -65,7 +65,7 @@
                     "conceptMappings": []
                   },
                   {
-                    "label": "RHD-Arrythmia",
+                    "label": "RHD: arrhythmia",
                     "concept": "0198e8a2-c475-58d7-b19b-a6391db1bc27",
                     "conceptMappings": []
                   },
@@ -83,8 +83,25 @@
                     "label": "Malaria",
                     "concept": "116128AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
                     "conceptMappings": []
+                  },
+                  {
+                    "label": "Other",
+                    "concept": "5622AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+                    "conceptMappings": []
                   }
                 ]
+              }
+            },
+            {
+              "label": "Other reason",
+              "id": "other_reason_for_admission",
+              "type": "obs",
+              "questionOptions": {
+                "rendering": "text",
+                "concept": "8592b25b-82ae-5def-b389-939819fb53ee"
+              },
+              "hide": {
+                "hideWhenExpression": "reason_for_admission !== '5622AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'"
               }
             },
             {

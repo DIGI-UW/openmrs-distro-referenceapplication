@@ -283,6 +283,9 @@
       "en": {
         "givenNameRequired": "First Name is required",
         "familyNameRequired": "Family Name is required",
+        "birthdateLabelText": "Date of birth",
+        "yearsEstimatedLabelText": "Estimated age in years",
+        "relationshipsLabelText": "Family and caregivers already in ACT",
         "relationshipsSection": "Family and caregivers already in ACT",
         "addRelationshipButtonText": "Link a person already in ACT"
       }
@@ -576,6 +579,11 @@
           "flag": "b1f7a2c0-0005-4a00-9000-000000000005",
           "form": "4b063fc7-996f-3001-8500-8940e201be8f",
           "concept": "668e0221-8b41-5669-9ad8-78e193d42494"
+        },
+        {
+          "flag": "b1f7a2c0-0022-4a00-9000-000000000022",
+          "form": "4b063fc7-996f-3001-8500-8940e201be8f",
+          "concept": "ba4b8a87-2ce8-559e-9a30-45504a9b6c1f"
         },
         {
           "flag": "b1f7a2c0-0009-4a00-9000-000000000009",

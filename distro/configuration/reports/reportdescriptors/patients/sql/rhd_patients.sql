@@ -158,8 +158,9 @@ SELECT
         ORDER BY COALESCE(o_start.value_datetime > CURDATE(), 0), o_start.value_datetime DESC, o_sap.obs_id LIMIT 1
     )                                                               AS prophylaxis_regimen,
 
-    -- Next consultation: the latest Next Consultation Time Amount after its encounter's date, in the
-    -- Time Period recorded on the same encounter
+    -- Next consultation: the latest RHD Consultation Visit's Next Consultation Time Amount after its encounter's
+    -- date, in the Time Period recorded on the same encounter. None when that visit leaves them blank: an earlier
+    -- visit's review date is not reused (AR-253)
     (
         SELECT DATE(CASE per.uuid
             WHEN '1072AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' THEN DATE_ADD(e_amt.encounter_datetime, INTERVAL ROUND(amt.value_numeric) DAY)
@@ -167,14 +168,23 @@ SELECT
             WHEN '1074AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' THEN DATE_ADD(e_amt.encounter_datetime, INTERVAL ROUND(amt.value_numeric) MONTH)
             WHEN '1734AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' THEN DATE_ADD(e_amt.encounter_datetime, INTERVAL ROUND(amt.value_numeric) YEAR)
         END)
-        FROM obs amt
-        JOIN encounter e_amt ON e_amt.encounter_id = amt.encounter_id AND e_amt.voided = 0
-        JOIN obs o_per ON o_per.encounter_id = amt.encounter_id AND o_per.voided = 0
+        FROM encounter e_amt
+        JOIN encounter_type et_amt ON et_amt.encounter_type_id = e_amt.encounter_type
+            AND et_amt.uuid = 'c2503561-c00d-5460-8157-43d594472b4a'
+        JOIN obs amt ON amt.encounter_id = e_amt.encounter_id AND amt.voided = 0
+            AND amt.concept_id = (SELECT concept_id FROM concept WHERE uuid = 'ba4b8a87-2ce8-559e-9a30-45504a9b6c1f')
+        JOIN obs o_per ON o_per.encounter_id = e_amt.encounter_id AND o_per.voided = 0
             AND o_per.concept_id = (SELECT concept_id FROM concept WHERE uuid = '1732AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA')
         JOIN concept per ON per.concept_id = o_per.value_coded
-        WHERE amt.person_id = p.person_id AND amt.voided = 0
-          AND amt.concept_id = (SELECT concept_id FROM concept WHERE uuid = 'ba4b8a87-2ce8-559e-9a30-45504a9b6c1f')
-        ORDER BY e_amt.encounter_datetime DESC, amt.obs_id DESC LIMIT 1
+        WHERE e_amt.patient_id = p.person_id AND e_amt.voided = 0
+          AND NOT EXISTS (
+              SELECT 1 FROM encounter later
+              WHERE later.patient_id = e_amt.patient_id AND later.encounter_type = e_amt.encounter_type
+                AND later.voided = 0
+                AND (later.encounter_datetime > e_amt.encounter_datetime
+                     OR (later.encounter_datetime = e_amt.encounter_datetime AND later.encounter_id > e_amt.encounter_id))
+          )
+        ORDER BY amt.obs_id DESC LIMIT 1
     )                                                               AS next_consultation_date,
 
     -- Next INR test: the Next INR Date on the latest RHD INR Monitoring, none when that one leaves it blank

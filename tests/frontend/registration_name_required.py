@@ -29,6 +29,13 @@ class RegistrationAlwaysAsksForTheName(unittest.TestCase):
         self.assertEqual(overrides['givenNameRequired'], 'First Name is required')
         self.assertEqual(overrides['familyNameRequired'], 'Family Name is required')
 
+    def test_the_list_of_fields_with_errors_names_each_by_its_label(self):
+        # The app lists each invalid field as t(`${field}LabelText`, field) and has no such text for these (AR-261).
+        overrides = registration()['Translation overrides']['en']
+        self.assertEqual(overrides['birthdateLabelText'], 'Date of birth')
+        self.assertEqual(overrides['yearsEstimatedLabelText'], 'Estimated age in years')
+        self.assertEqual(overrides['relationshipsLabelText'], overrides['relationshipsSection'])
+
     def test_demographics_stays_the_first_section(self):
         # The name fields are in the app's own demographics section; it has to stay for them to show.
         self.assertEqual(registration()['sections'][0], 'demographics')
