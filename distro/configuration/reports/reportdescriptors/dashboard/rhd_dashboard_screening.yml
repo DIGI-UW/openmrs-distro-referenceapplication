@@ -3,12 +3,16 @@ uuid: "0f4b7c2d-6a1e-5d93-8b47-2c9e1f5a3d68"
 name: "RHD Dashboard Screening"
 description: "Counts of the patients registered in a period, by sex, Screen +, age at registration and how the case was detected, for the Dashboard's screening from registrations"
 parameters:
-  - key: startDate
-    type: java.util.Date
-    label: "Registered from"
   - key: endDate
     type: java.util.Date
     label: "Registered to"
+    required: false
+    value: "${start_of_today}"
+  - key: startDate
+    type: java.util.Date
+    label: "Registered from"
+    required: false
+    value: "${endDate-364d}"
   - key: cardiacClinic
     type: java.lang.String
     label: "Cardiac clinic (location uuid)"
