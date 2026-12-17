@@ -17,8 +17,8 @@ ADD https://github.com/DIGI-UW/openmrs-module-actcore.git#main /tmp/actcore-main
 
 # Until reporting and reportingrest release them, the changes that let a report descriptor default a date to the
 # server's today (AR-192), built from the upstream pull requests' commits
-ADD https://github.com/mherman22/openmrs-module-reporting/archive/0c325b13171c2e6fd559191d3110671129f14d6f.tar.gz /tmp/reporting.tar.gz
-ADD https://github.com/mherman22/openmrs-module-reportingrest/archive/d094ca7e5d6fed8443123d2e96c03be606f449c3.tar.gz /tmp/reportingrest.tar.gz
+ADD https://github.com/mherman22/openmrs-module-reporting/archive/9d137e4e2e996cc0b2c015f949a6c8fa67e3aa57.tar.gz /tmp/reporting.tar.gz
+ADD https://github.com/mherman22/openmrs-module-reportingrest/archive/729514fb8c8d0f6b1207d1ce37ce4c51bf71501e.tar.gz /tmp/reportingrest.tar.gz
 
 ARG CACHE_BUST
 # Build the distro, but only deploy from the amd64 build
