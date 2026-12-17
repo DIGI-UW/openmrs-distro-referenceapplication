@@ -41,8 +41,8 @@
     <teleconsultation.version>2.0.0</teleconsultation.version>
     <cohort.version>3.7.3</cohort.version>
     <authentication.version>2.3.0</authentication.version>
-    <reporting.version>2.2.0-SNAPSHOT</reporting.version>
-    <reportingrest.version>2.0.0</reportingrest.version>
+    <reporting.version>2.3.0-SNAPSHOT</reporting.version>
+    <reportingrest.version>2.2.0-SNAPSHOT</reportingrest.version>
     <!-- the next three are required for reporting -->
     <calculation.version>2.0.0</calculation.version>
     <htmlwidgets.version>2.0.1</htmlwidgets.version>

@@ -15,11 +15,27 @@ COPY distro ./distro/
 # Keep: a push to ACT Core's main changes this ref, so the mvn step refetches the new SNAPSHOT
 ADD https://github.com/DIGI-UW/openmrs-module-actcore.git#main /tmp/actcore-main
 
+# Until reporting and reportingrest release them, the changes that let a report descriptor default a date to the
+# server's today (AR-192), built from the upstream pull requests' commits
+ADD https://github.com/mherman22/openmrs-module-reporting/archive/b1922165bdb61ff45da9b42d974d35766b833ae9.tar.gz /tmp/reporting.tar.gz
+ADD https://github.com/mherman22/openmrs-module-reportingrest/archive/f906792f7ab2a22f7cfa68f3c5a65620fe90d58f.tar.gz /tmp/reportingrest.tar.gz
+
 ARG CACHE_BUST
 # Build the distro, but only deploy from the amd64 build
 RUN --mount=type=secret,id=m2settings,target=/usr/share/maven/ref/settings-docker.xml \
     if [ "$(arch)" != "x86_64" ]; then MVN_ARGS="$MVN_ARGS -Dmaven.deploy.skip=true"; fi && \
     mvn $MVN_ARGS $MVN_COMMAND
+
+# Replace the published reporting and reportingrest snapshots with the builds above, under the same file names
+RUN --mount=type=secret,id=m2settings,target=/usr/share/maven/ref/settings-docker.xml \
+    MODULES=/openmrs_distro/distro/target/sdk-distro/web/openmrs_modules && \
+    for module in reporting reportingrest; do \
+      mkdir /tmp/$module && tar -xzf /tmp/$module.tar.gz -C /tmp/$module --strip-components=1 && \
+      mvn -s /usr/share/maven/ref/settings-docker.xml -Dmaven.repo.local=/usr/share/maven/ref/repository -B -DskipTests \
+        -f /tmp/$module/pom.xml package && \
+      built=$(ls /tmp/$module/omod/target/$module-*.omod) && \
+      test -f "$MODULES/$(basename "$built")" && cp "$built" "$MODULES/" || exit 1; \
+    done
 
 RUN cp /openmrs_distro/distro/target/sdk-distro/web/openmrs_core/openmrs.war /openmrs/distribution/openmrs_core/
 
