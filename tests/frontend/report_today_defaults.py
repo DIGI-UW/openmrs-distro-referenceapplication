@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
 Checks the report defaults of AR-192: each report the ACT app may call with no endDate takes the server's today, and a
-start the app may also leave out defaults to its range before that end. A default that refers to another parameter is
+start the app may also leave out defaults to its range before that end. The programme report, which the app may call
+with no dates for the current month, defaults to the server's month. A default that refers to another parameter is
 declared after it, so each descriptor reads in the order its defaults are worked out.
 
 Usage: python3 tests/frontend/report_today_defaults.py
@@ -20,6 +21,8 @@ AS_OF_TODAY = ['cascade/rhd_care_cascade', 'cascade/rhd_care_cascade_patients', 
 RANGE_TO_TODAY = {'dashboard/rhd_dashboard_screening': '${endDate-364d}', 'instance/rhd_instance_kpis': '${endDate-6d}',
                   'encounters/rhd_encounters': '${endDate-12m}', 'inr/inr_monitoring': '${endDate-12m}',
                   'visits/rhd_visits': '${endDate-12m}'}
+THIS_MONTH = {'programme/rhd_programme': {'startDate': '${end_of_last_month+1ms}',
+                                          'endDate': '${start_of_last_month+2m-1d}'}}
 
 
 def parameters(path):
@@ -50,6 +53,13 @@ class ReportTodayDefaults(unittest.TestCase):
             with self.subTest(report=report):
                 start = next(p for p in parameters(DESCRIPTORS / f'{report}.yml') if p['key'] == 'startDate')
                 self.assertEqual((start.get('required'), start.get('value')), ('false', value))
+
+    def test_the_programme_report_defaults_to_the_server_month(self):
+        for report, values in THIS_MONTH.items():
+            for key, value in values.items():
+                with self.subTest(report=report, parameter=key):
+                    param = next(p for p in parameters(DESCRIPTORS / f'{report}.yml') if p['key'] == key)
+                    self.assertEqual((param.get('required'), param.get('value')), ('false', value))
 
     def test_a_default_comes_after_the_parameter_it_refers_to(self):
         for path in sorted(DESCRIPTORS.rglob('*.yml')):

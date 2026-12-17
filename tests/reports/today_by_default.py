@@ -7,7 +7,7 @@ It registers a patient at a new test clinic, which ACT Core enrols at the server
 List and the Dashboard's registrants list and count them with no endDate, and that an endDate of yesterday leaves them out.
 For every report the app calls without a date it also asserts that the report answers and that the rows match those for
 today's date in the clinics' time zone (and, for the screening, instance and Reports page reports, the app's default ranges
-ending today). It pins each default range's first day by seeding records on it and on the day before: an RHD INR Monitoring
+ending today, and for the programme report the month of today). It pins each default range's first day by seeding records on it and on the day before: an RHD INR Monitoring
 encounter, each in its own visit, on the Reports page's first day, on the day before it and today, which the Visits,
 Encounters and INR Monitoring reports must list but for the day before; encounters six and seven days ago, of which Instance
 KPIs must count the first; and, at a second clinic, registrants enrolled 364 and 365 days ago, of which Dashboard Screening
@@ -43,6 +43,7 @@ AS_OF_NOW = {
     'RHD Screening Diagnoses': SCREENING_DIAGNOSES,
 }
 INSTANCE_KPIS = '6494be01-b4ae-46af-8d7f-058a2f95c115'
+PROGRAMME = 'c4a9e2d1-7b3f-4e58-9a16-2f0d8b5c7e31'
 REPORTS_PAGE = {
     'RHD Visits Report': ('b2c3d4e5-f6a7-8901-abcd-234567890abc', 'visit_uuid'),
     'RHD Encounters Export': ('d4e5f6a7-b8c9-0123-def0-456789012cde', 'encounter_uuid'),
@@ -187,6 +188,12 @@ def main():
             failures.append(f'{name} with no dates: lists the records seeded on {first_day} and today '
                             f'{listed(undated, first, column)} and {listed(undated, latest, column)}, and on the day '
                             f'before {listed(undated, outside, column)}; expected True, True and False')
+
+    month_start = today.replace(day=1)
+    month_end = months_before(month_start, -1) - datetime.timedelta(days=1)
+    same('RHD Programme Report', rows_or_error(stack, PROGRAMME),
+         rows_or_error(stack, PROGRAMME, startDate=month_start.isoformat(), endDate=month_end.isoformat()),
+         f'{month_start} to {month_end}')
 
     if failures:
         sys.exit('FAIL\n' + '\n'.join(failures))
