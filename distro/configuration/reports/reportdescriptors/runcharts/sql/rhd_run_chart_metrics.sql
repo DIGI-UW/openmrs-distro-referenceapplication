@@ -148,6 +148,11 @@ recommendation_group AS (
 -- 13 months to it and whether it records an interventional recommendation, which do not depend on the point
 consultation_encounter AS (
     SELECT e.encounter_id, e.patient_id, e.encounter_datetime,
+           -- Its Date of Consultation Visit, else the day it was saved (AR-271)
+           DATE(COALESCE((SELECT MAX(e_cd.value_datetime) FROM obs e_cd
+                     WHERE e_cd.encounter_id = e.encounter_id AND e_cd.voided = 0
+                       AND e_cd.concept_id = (SELECT concept_id FROM concept WHERE uuid = 'c3edefd2-5777-5084-b01e-fd4ca0e40162')),
+                    e.encounter_datetime)) AS consultation_day,
            LEAD(e.encounter_datetime) OVER (PARTITION BY e.patient_id ORDER BY e.encounter_datetime, e.encounter_id) AS next_datetime,
            EXISTS (SELECT 1 FROM encounter echo
                    JOIN encounter_type et ON et.encounter_type_id = echo.encounter_type AND et.uuid = '730f5ec2-7102-55d0-8602-2d792844f245'
@@ -214,14 +219,14 @@ consultation AS (
     FROM all_consultation c
     WHERE c.encounter_datetime >= DATE_SUB(c.d, INTERVAL 365 DAY)
 ),
--- The active patients seen in the 210 days to each point: a consultation, a BPG injection, or an oral adherence
+-- The active patients seen in the 210 days to each point: a consultation (by its Date of Consultation Visit), a BPG injection, or an oral adherence
 -- entry (an Oral Adherence record with an estimate, by its Estimate Date, else its encounter's day) in them, as the
 -- Dashboard's Retained in care counts a consultation or a prophylaxis dose ACT Core knows of (AR-220)
 seen AS (
     SELECT DISTINCT r.d, r.patient_id
     FROM registrant r
     JOIN consultation_encounter c ON c.patient_id = r.patient_id
-     AND c.encounter_datetime >= DATE_SUB(r.d, INTERVAL 210 DAY) AND c.encounter_datetime < DATE_ADD(r.d, INTERVAL 1 DAY)
+     AND c.consultation_day >= DATE_SUB(r.d, INTERVAL 210 DAY) AND c.consultation_day <= r.d
     WHERE r.active
     UNION
     SELECT DISTINCT r.d, r.patient_id

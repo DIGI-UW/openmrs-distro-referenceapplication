@@ -121,9 +121,12 @@ SELECT
         ORDER BY o_pen.obs_datetime DESC, o_pen.obs_id DESC LIMIT 1
     )                                                               AS penicillin_allergy,
 
-    -- Date of last consultation encounter
+    -- Date of the last consultation, by its Date of Consultation Visit, else the day it was saved (AR-271)
     (
-        SELECT DATE(MAX(e_last.encounter_datetime))
+        SELECT MAX(DATE(COALESCE((SELECT MAX(e_last_cd.value_datetime) FROM obs e_last_cd
+                  WHERE e_last_cd.encounter_id = e_last.encounter_id AND e_last_cd.voided = 0
+                    AND e_last_cd.concept_id = (SELECT concept_id FROM concept WHERE uuid = 'c3edefd2-5777-5084-b01e-fd4ca0e40162')),
+                 e_last.encounter_datetime)))
         FROM encounter e_last
         JOIN encounter_type et_last ON et_last.encounter_type_id = e_last.encounter_type
             AND et_last.uuid = 'c2503561-c00d-5460-8157-43d594472b4a'
@@ -156,15 +159,15 @@ SELECT
         ORDER BY COALESCE(o_start.value_datetime > CURDATE(), 0), o_start.value_datetime DESC, o_sap.obs_id LIMIT 1
     )                                                               AS prophylaxis_regimen,
 
-    -- Next consultation: the latest RHD Consultation Visit's Next Consultation Time Amount after its encounter's
-    -- date, in the Time Period recorded on the same encounter. None when that visit leaves them blank: an earlier
+    -- Next consultation: the latest RHD Consultation Visit's Next Consultation Time Amount after its Date of
+    -- Consultation Visit (else the day it was saved, AR-271), in the Time Period recorded on the same encounter. None when that visit leaves them blank: an earlier
     -- visit's review date is not reused (AR-253)
     (
         SELECT DATE(CASE per.uuid
-            WHEN '1072AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' THEN DATE_ADD(e_amt.encounter_datetime, INTERVAL ROUND(amt.value_numeric) DAY)
-            WHEN '1073AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' THEN DATE_ADD(e_amt.encounter_datetime, INTERVAL ROUND(amt.value_numeric) WEEK)
-            WHEN '1074AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' THEN DATE_ADD(e_amt.encounter_datetime, INTERVAL ROUND(amt.value_numeric) MONTH)
-            WHEN '1734AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' THEN DATE_ADD(e_amt.encounter_datetime, INTERVAL ROUND(amt.value_numeric) YEAR)
+            WHEN '1072AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' THEN DATE_ADD(COALESCE(visit_amt.value_datetime, e_amt.encounter_datetime), INTERVAL ROUND(amt.value_numeric) DAY)
+            WHEN '1073AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' THEN DATE_ADD(COALESCE(visit_amt.value_datetime, e_amt.encounter_datetime), INTERVAL ROUND(amt.value_numeric) WEEK)
+            WHEN '1074AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' THEN DATE_ADD(COALESCE(visit_amt.value_datetime, e_amt.encounter_datetime), INTERVAL ROUND(amt.value_numeric) MONTH)
+            WHEN '1734AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' THEN DATE_ADD(COALESCE(visit_amt.value_datetime, e_amt.encounter_datetime), INTERVAL ROUND(amt.value_numeric) YEAR)
         END)
         FROM encounter e_amt
         JOIN encounter_type et_amt ON et_amt.encounter_type_id = e_amt.encounter_type
@@ -174,6 +177,8 @@ SELECT
         JOIN obs o_per ON o_per.encounter_id = e_amt.encounter_id AND o_per.voided = 0
             AND o_per.concept_id = (SELECT concept_id FROM concept WHERE uuid = '1732AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA')
         JOIN concept per ON per.concept_id = o_per.value_coded
+        LEFT JOIN obs visit_amt ON visit_amt.encounter_id = e_amt.encounter_id AND visit_amt.voided = 0
+            AND visit_amt.concept_id = (SELECT concept_id FROM concept WHERE uuid = 'c3edefd2-5777-5084-b01e-fd4ca0e40162')
         WHERE e_amt.patient_id = p.person_id AND e_amt.voided = 0
           AND NOT EXISTS (
               SELECT 1 FROM encounter later

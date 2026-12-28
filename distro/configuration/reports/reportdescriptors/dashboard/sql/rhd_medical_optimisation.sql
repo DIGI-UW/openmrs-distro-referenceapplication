@@ -100,8 +100,13 @@ echo_done AS (
 retained AS (
     SELECT a.patient_id
     FROM active a
+    -- A consultation by its Date of Consultation Visit, else the day it was saved, as doses are dated (AR-271)
     WHERE EXISTS (SELECT 1 FROM consultation c WHERE c.patient_id = a.patient_id
-                    AND c.encounter_datetime >= DATE_SUB(DATE(@endDate), INTERVAL 210 DAY))
+                    AND DATE(COALESCE((SELECT MAX(c_cd.value_datetime) FROM obs c_cd
+                              WHERE c_cd.encounter_id = c.encounter_id AND c_cd.voided = 0
+                                AND c_cd.concept_id = (SELECT concept_id FROM concept WHERE uuid = 'c3edefd2-5777-5084-b01e-fd4ca0e40162')),
+                             c.encounter_datetime))
+                        BETWEEN DATE_SUB(DATE(@endDate), INTERVAL 210 DAY) AND DATE(@endDate))
        OR EXISTS (SELECT 1 FROM actcore_prophylaxis_adherence adh WHERE adh.patient_id = a.patient_id
                     AND DATE(adh.last_given) >= DATE_SUB(DATE(@endDate), INTERVAL 210 DAY)
                     AND DATE(adh.last_given) <= DATE(@endDate))
