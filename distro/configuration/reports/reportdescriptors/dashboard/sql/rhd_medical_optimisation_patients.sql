@@ -65,7 +65,10 @@ recommendation AS (
                  AND pd.concept_id IN ((SELECT concept_id FROM concept WHERE uuid = '46f4af80-b783-59f4-beb1-81144ccf3084'),
                                            (SELECT concept_id FROM concept WHERE uuid = 'bb4a77ee-836a-57e7-a262-632fa22288d2'))
                  AND pd.value_coded = proc.value_coded
-                 AND DATE(COALESCE(pd_d.value_datetime, pd_e.encounter_datetime)) >= DATE(lc.encounter_datetime)
+                 AND DATE(COALESCE(pd_d.value_datetime, pd_e.encounter_datetime)) >= DATE(COALESCE((SELECT MAX(lc_cd.value_datetime) FROM obs lc_cd
+                           WHERE lc_cd.encounter_id = lc.encounter_id AND lc_cd.voided = 0
+                             AND lc_cd.concept_id = (SELECT concept_id FROM concept WHERE uuid = 'c3edefd2-5777-5084-b01e-fd4ca0e40162')),
+                          lc.encounter_datetime))
                  AND DATE(COALESCE(pd_d.value_datetime, pd_e.encounter_datetime)) <= DATE(@endDate)
            ) AS completed
     FROM latest_consultation lc
