@@ -1,15 +1,17 @@
 -- =============================================================================
 -- RHD Encounters Export
--- One row per encounter across all RHD encounter types.
+-- One row per encounter across all RHD encounter types, dated, filtered and sorted by the date the clinician entered on
+-- the form, else the day it was saved (AR-272). encounter_time is the time it was saved: no form asks for a time.
 -- Parameters: @startDate, @endDate
 -- =============================================================================
 SELECT
     rhd_id.identifier                                                   AS rhd_id,
     CONCAT(pn.given_name, ' ', pn.family_name)                          AS patient_name,
     p.gender                                                            AS sex,
-    TIMESTAMPDIFF(YEAR, p.birthdate, e.encounter_datetime)              AS age_at_encounter,
+    -- Age on the date the clinician entered, else the day it was saved (AR-273)
+    TIMESTAMPDIFF(YEAR, p.birthdate, COALESCE(ev.event_datetime, e.encounter_datetime)) AS age_at_encounter,
     et.name                                                             AS encounter_type,
-    DATE(e.encounter_datetime)                                          AS encounter_date,
+    DATE(COALESCE(ev.event_datetime, e.encounter_datetime))             AS encounter_date,
     DATE_FORMAT(e.encounter_datetime, '%H:%i')                          AS encounter_time,
     l.name                                                              AS location,
 
@@ -83,6 +85,21 @@ JOIN person p    ON p.person_id    = e.patient_id  AND p.voided = 0
 LEFT JOIN person_name pn ON pn.person_id = p.person_id AND pn.voided = 0 AND pn.preferred = 1
 LEFT JOIN location l     ON l.location_id = e.location_id
 LEFT JOIN visit v        ON v.visit_id = e.visit_id AND v.voided = 0
+-- The date the clinician entered on the form, else the time it was saved (AR-272): Date of Consultation Visit, Date of
+-- Injection, Date of Adherence Estimate, Date of Echocardiogram, Date of Electrocardiogram, the latest Date Tested,
+-- Date of Procedure, Date Admitted or Date of Service. Each form records at most one of them; the other forms fall back.
+LEFT JOIN (
+    SELECT ev.encounter_id, MAX(ev.value_datetime) AS event_datetime
+    FROM obs ev
+    WHERE ev.voided = 0
+      AND ev.concept_id IN (SELECT concept_id FROM concept WHERE uuid IN (
+              'c3edefd2-5777-5084-b01e-fd4ca0e40162', '183fb30e-b861-5b7c-806f-7118a40f2b51',
+              '99512ab5-208e-5c37-8f7b-8f72abe2a0db', '911be530-9457-54be-8515-4bbcdb832ccb',
+              'a85d4e63-500f-5af9-8ebd-9e1db5ddc3ed', 'be9041b1-3948-5de0-a8b1-974e84b95715',
+              '6cbb5176-144a-576b-9b3d-c9e9d6bc5f5a', 'c437c2be-0520-5920-9bd7-26104bc229a4',
+              'f287af86-af54-5c49-b716-9737c4f022b1'))
+    GROUP BY ev.encounter_id
+) ev ON ev.encounter_id = e.encounter_id
 
 LEFT JOIN patient_identifier rhd_id
     ON rhd_id.patient_id = e.patient_id AND rhd_id.voided = 0
@@ -91,7 +108,7 @@ LEFT JOIN patient_identifier rhd_id
 
 WHERE
     e.voided = 0
-    AND e.encounter_datetime >= @startDate
-    AND e.encounter_datetime < DATE_ADD(@endDate, INTERVAL 1 DAY)
+    AND COALESCE(ev.event_datetime, e.encounter_datetime) >= @startDate
+    AND COALESCE(ev.event_datetime, e.encounter_datetime) < DATE_ADD(@endDate, INTERVAL 1 DAY)
 
-ORDER BY e.encounter_datetime DESC, rhd_id.identifier
+ORDER BY DATE(COALESCE(ev.event_datetime, e.encounter_datetime)) DESC, e.encounter_datetime DESC, rhd_id.identifier

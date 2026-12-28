@@ -75,13 +75,22 @@ rhd AS (
 -- The regimens the latest consultation recording one prescribes, less those with a Date Stopped in their group,
 -- as ACT Core and the registry count them.
 sap_encounter AS (
-    SELECT o.person_id,
-           SUBSTRING_INDEX(GROUP_CONCAT(o.encounter_id ORDER BY o.obs_datetime DESC, o.obs_id DESC), ',', 1) AS encounter_id
-    FROM obs o
-    JOIN rhd r ON r.patient_id = o.person_id
-    WHERE o.voided = 0 AND o.value_coded IS NOT NULL AND o.obs_datetime < DATE_ADD(DATE(@endDate), INTERVAL 1 DAY)
-      AND o.concept_id = (SELECT concept_id FROM concept WHERE uuid = '668e0221-8b41-5669-9ad8-78e193d42494')
-    GROUP BY o.person_id
+    SELECT s.person_id,
+           SUBSTRING_INDEX(GROUP_CONCAT(s.encounter_id ORDER BY s.sap_day DESC, s.obs_datetime DESC, s.obs_id DESC), ',', 1) AS encounter_id
+    FROM (
+        -- Each answer dated by its consultation's Date of Consultation Visit, else the day it was saved (AR-272)
+        SELECT o.person_id, o.encounter_id, o.obs_datetime, o.obs_id,
+               DATE(COALESCE((SELECT MAX(o_cd.value_datetime) FROM obs o_cd
+                         WHERE o_cd.encounter_id = o.encounter_id AND o_cd.voided = 0
+                           AND o_cd.concept_id = (SELECT concept_id FROM concept WHERE uuid = 'c3edefd2-5777-5084-b01e-fd4ca0e40162')),
+                        o.obs_datetime)) AS sap_day
+        FROM obs o
+        JOIN rhd r ON r.patient_id = o.person_id
+        WHERE o.voided = 0 AND o.value_coded IS NOT NULL
+          AND o.concept_id = (SELECT concept_id FROM concept WHERE uuid = '668e0221-8b41-5669-9ad8-78e193d42494')
+    ) s
+    WHERE s.sap_day <= DATE(@endDate)
+    GROUP BY s.person_id
 ),
 sap_in_force AS (
     SELECT o.person_id, ans.uuid AS regimen_uuid
@@ -104,12 +113,12 @@ bpg AS (
     WHERE regimen_uuid IN ('50be4b26-6c5b-5aaa-9254-3bfd313b4522','2f3ee632-dd14-51b0-a4ec-de10e7958019',
                            '91230c88-6a90-5d45-af50-fa6155fe5dd7')
 ),
--- Initiated, as ACT 2.0 counted it: a BPG injection recorded.
+-- Initiated, as ACT 2.0 counted it: a BPG injection recorded, by its Date of Injection (AR-272).
 initiated AS (
     SELECT b.person_id FROM bpg b
     WHERE EXISTS (SELECT 1 FROM obs d WHERE d.person_id = b.person_id AND d.voided = 0
                     AND d.concept_id = (SELECT concept_id FROM concept WHERE uuid = '183fb30e-b861-5b7c-806f-7118a40f2b51')
-                    AND d.value_datetime IS NOT NULL AND d.obs_datetime < DATE_ADD(DATE(@endDate), INTERVAL 1 DAY))
+                    AND d.value_datetime IS NOT NULL AND DATE(d.value_datetime) <= DATE(@endDate))
 ),
 -- ACT Core's adherence as of its last run, not the end date.
 adherence AS (
