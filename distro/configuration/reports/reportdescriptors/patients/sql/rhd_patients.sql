@@ -259,8 +259,11 @@ SELECT
     -- Keep the open-recommendation and date_added logic in step with procedural_waiting_list.sql.
     -- A patient with no open recommendation has none, and sorts last.
     (
-        SELECT MIN(DATE(COALESCE((
-            SELECT MIN(e_first.encounter_datetime)
+        SELECT MIN(COALESCE((
+            SELECT MIN(DATE(COALESCE((SELECT MAX(e_first_cd.value_datetime) FROM obs e_first_cd
+                      WHERE e_first_cd.encounter_id = e_first.encounter_id AND e_first_cd.voided = 0
+                        AND e_first_cd.concept_id = (SELECT concept_id FROM concept WHERE uuid = 'c3edefd2-5777-5084-b01e-fd4ca0e40162')),
+                     e_first.encounter_datetime)))
             FROM obs g_first
             JOIN encounter e_first ON e_first.encounter_id = g_first.encounter_id AND e_first.voided = 0
                 AND e_first.patient_id = p.person_id
@@ -270,7 +273,10 @@ SELECT
                 AND proc_first.concept_id = g_rec.concept_id AND proc_first.value_coded = proc_rec.value_coded
             WHERE g_first.person_id = p.person_id AND g_first.voided = 0
               AND g_first.concept_id = g_rec.concept_id AND g_first.obs_group_id IS NULL
-              AND e_first.encounter_datetime > COALESCE(
+              AND DATE(COALESCE((SELECT MAX(e_first_cd.value_datetime) FROM obs e_first_cd
+                        WHERE e_first_cd.encounter_id = e_first.encounter_id AND e_first_cd.voided = 0
+                          AND e_first_cd.concept_id = (SELECT concept_id FROM concept WHERE uuid = 'c3edefd2-5777-5084-b01e-fd4ca0e40162')),
+                       e_first.encounter_datetime)) > COALESCE(
                   (SELECT MAX(DATE(COALESCE(pl_d.value_datetime, pl_e.encounter_datetime)))
                    FROM obs pl
                    JOIN encounter pl_e ON pl_e.encounter_id = pl.encounter_id AND pl_e.voided = 0
@@ -280,8 +286,11 @@ SELECT
                      AND pl.concept_id IN ((SELECT concept_id FROM concept WHERE uuid = '46f4af80-b783-59f4-beb1-81144ccf3084'),
                                            (SELECT concept_id FROM concept WHERE uuid = 'bb4a77ee-836a-57e7-a262-632fa22288d2'))
                      AND pl.value_coded = proc_rec.value_coded)
-              + INTERVAL 1 DAY, '1900-01-01')
-        ), e_rec.encounter_datetime)))
+              , '1900-01-01')
+        ), DATE(COALESCE((SELECT MAX(e_rec_cd.value_datetime) FROM obs e_rec_cd
+                  WHERE e_rec_cd.encounter_id = e_rec.encounter_id AND e_rec_cd.voided = 0
+                    AND e_rec_cd.concept_id = (SELECT concept_id FROM concept WHERE uuid = 'c3edefd2-5777-5084-b01e-fd4ca0e40162')),
+                 e_rec.encounter_datetime))))
         FROM encounter e_rec
         JOIN form f_rec ON f_rec.form_id = e_rec.form_id AND f_rec.uuid = '4b063fc7-996f-3001-8500-8940e201be8f'
         JOIN obs g_rec ON g_rec.encounter_id = e_rec.encounter_id AND g_rec.voided = 0 AND g_rec.obs_group_id IS NULL
@@ -305,7 +314,10 @@ SELECT
                 AND pd.concept_id IN ((SELECT concept_id FROM concept WHERE uuid = '46f4af80-b783-59f4-beb1-81144ccf3084'),
                                           (SELECT concept_id FROM concept WHERE uuid = 'bb4a77ee-836a-57e7-a262-632fa22288d2'))
                 AND pd.value_coded = proc_rec.value_coded
-                AND DATE(COALESCE(pd_d.value_datetime, pd_e.encounter_datetime)) >= DATE(e_rec.encounter_datetime)
+                AND DATE(COALESCE(pd_d.value_datetime, pd_e.encounter_datetime)) >= DATE(COALESCE((SELECT MAX(e_rec_cd.value_datetime) FROM obs e_rec_cd
+                          WHERE e_rec_cd.encounter_id = e_rec.encounter_id AND e_rec_cd.voided = 0
+                            AND e_rec_cd.concept_id = (SELECT concept_id FROM concept WHERE uuid = 'c3edefd2-5777-5084-b01e-fd4ca0e40162')),
+                         e_rec.encounter_datetime))
           )
           -- A Procedure Type of None records that no intervention is recommended
           AND NOT EXISTS (
