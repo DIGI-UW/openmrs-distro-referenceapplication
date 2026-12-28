@@ -9,7 +9,7 @@
 --     Answer 1.5-2.5: 2822a113-1cd3-510e-b5bf-95b9279b1a4f
 --     Answer 2.0-3.0: d894d89a-04bd-5fc0-91a0-5dc3ddd8802b
 --     Answer 2.5-3.5: ea841a3a-f9cb-5761-aac6-939ffb158d94
---   Date Updated:  be9041b1-3948-5de0-a8b1-974e84b95715
+--   Date Tested:   be9041b1-3948-5de0-a8b1-974e84b95715
 --   INR Value:     161482AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
 -- Parameters:     @startDate, @endDate
 -- Each reading is filtered and sorted by its Date Tested, else the day the form was saved (AR-272)
@@ -19,14 +19,16 @@ SELECT
     pid.identifier                                          AS rhd_id,
     CONCAT(pn.given_name, ' ', pn.family_name)             AS patient_name,
     p.gender                                               AS sex,
-    TIMESTAMPDIFF(YEAR, p.birthdate, e.encounter_datetime) AS age_at_visit,
+    -- Age on the reading's Date Tested, else the day the form was saved (AR-273)
+    TIMESTAMPDIFF(YEAR, p.birthdate, COALESCE(inr_date_obs.value_datetime, e.encounter_datetime)) AS age_at_visit,
     l.name                                                 AS location,
+    -- The day the form was saved; inr_date is the reading's Date Tested
     DATE(e.encounter_datetime)                             AS encounter_date,
 
     -- Indication for anticoagulation (free text)
     indication_obs.value_text                              AS indication,
 
-    -- INR reading date (from obs group)
+    -- INR reading's Date Tested (from obs group)
     DATE(inr_date_obs.value_datetime)                      AS inr_date,
 
     -- INR target range (coded)

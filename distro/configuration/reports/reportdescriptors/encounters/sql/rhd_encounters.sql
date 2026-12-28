@@ -8,7 +8,8 @@ SELECT
     rhd_id.identifier                                                   AS rhd_id,
     CONCAT(pn.given_name, ' ', pn.family_name)                          AS patient_name,
     p.gender                                                            AS sex,
-    TIMESTAMPDIFF(YEAR, p.birthdate, e.encounter_datetime)              AS age_at_encounter,
+    -- Age on the date the clinician entered, else the day it was saved (AR-273)
+    TIMESTAMPDIFF(YEAR, p.birthdate, COALESCE(ev.event_datetime, e.encounter_datetime)) AS age_at_encounter,
     et.name                                                             AS encounter_type,
     DATE(COALESCE(ev.event_datetime, e.encounter_datetime))             AS encounter_date,
     DATE_FORMAT(e.encounter_datetime, '%H:%i')                          AS encounter_time,
