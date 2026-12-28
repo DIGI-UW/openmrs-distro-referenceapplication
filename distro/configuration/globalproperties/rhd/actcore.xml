@@ -117,6 +117,10 @@
 			<value>5096AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA</value>
 		</globalProperty>
 		<globalProperty>
+			<property>actcore.inr.dateTestedConcept</property>
+			<value>be9041b1-3948-5de0-a8b1-974e84b95715</value>
+		</globalProperty>
+		<globalProperty>
 			<property>actcore.registryProgram</property>
 			<value>7d73e143-a550-5a9d-aecd-dd771add098d</value>
 		</globalProperty>

@@ -93,20 +93,30 @@ rhd AS (
      AND cat.value_coded = (SELECT concept_id FROM concept WHERE uuid = '4e529463-2036-5327-ad69-7cbd39df86a1')
     WHERE r.active
 ),
--- Each regimen answer with the one after it, so the latest consultation recording one by a point is known
-sap_obs AS (
+-- Each regimen answer with the one after it, so the latest consultation recording one by a point is known. An answer
+-- is dated by its consultation's Date of Consultation Visit, else the day it was saved, and ordered by that day, then
+-- the time it was saved (AR-272)
+sap_dated AS (
     SELECT o.person_id, o.encounter_id, o.obs_datetime, o.obs_id,
-           LEAD(o.obs_datetime) OVER (PARTITION BY o.person_id ORDER BY o.obs_datetime, o.obs_id) AS next_datetime
+           DATE(COALESCE((SELECT MAX(o_cd.value_datetime) FROM obs o_cd
+                     WHERE o_cd.encounter_id = o.encounter_id AND o_cd.voided = 0
+                       AND o_cd.concept_id = (SELECT concept_id FROM concept WHERE uuid = 'c3edefd2-5777-5084-b01e-fd4ca0e40162')),
+                    o.obs_datetime)) AS sap_day
     FROM obs o
     WHERE o.voided = 0 AND o.value_coded IS NOT NULL
       AND o.concept_id = (SELECT concept_id FROM concept WHERE uuid = '668e0221-8b41-5669-9ad8-78e193d42494')
+),
+sap_obs AS (
+    SELECT s.person_id, s.encounter_id, s.sap_day,
+           LEAD(s.sap_day) OVER (PARTITION BY s.person_id ORDER BY s.sap_day, s.obs_datetime, s.obs_id) AS next_day
+    FROM sap_dated s
 ),
 sap_encounter AS (
     SELECT r.d, r.patient_id, s.encounter_id
     FROM rhd r
     JOIN sap_obs s ON s.person_id = r.patient_id
-     AND s.obs_datetime < DATE_ADD(r.d, INTERVAL 1 DAY)
-     AND (s.next_datetime IS NULL OR s.next_datetime >= DATE_ADD(r.d, INTERVAL 1 DAY))
+     AND s.sap_day <= r.d
+     AND (s.next_day IS NULL OR s.next_day > r.d)
 ),
 -- The regimens in that consultation without a Date Stopped, as the care cascade reads them
 sap_in_force AS (
@@ -144,35 +154,46 @@ recommendation_group AS (
                         AND typ.concept_id = (SELECT concept_id FROM concept WHERE uuid = '3a576b80-744a-59ee-9515-d9fdca06f3d7')
                         AND typ.value_coded = (SELECT concept_id FROM concept WHERE uuid = '1107AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'))
 ),
--- Each consultation with the one after it, so the latest by a point is known, and whether an echo fell in the
--- 13 months to it and whether it records an interventional recommendation, which do not depend on the point
-consultation_encounter AS (
+-- Each consultation dated by its Date of Consultation Visit, else the day it was saved (AR-271), whether an echo fell
+-- in the 13 months to that day, by the echo's Date of Echocardiogram, else the day it was saved (AR-272), and whether
+-- it records an interventional recommendation, which do not depend on the point
+consultation_dated AS (
     SELECT e.encounter_id, e.patient_id, e.encounter_datetime,
-           -- Its Date of Consultation Visit, else the day it was saved (AR-271)
            DATE(COALESCE((SELECT MAX(e_cd.value_datetime) FROM obs e_cd
                      WHERE e_cd.encounter_id = e.encounter_id AND e_cd.voided = 0
                        AND e_cd.concept_id = (SELECT concept_id FROM concept WHERE uuid = 'c3edefd2-5777-5084-b01e-fd4ca0e40162')),
                     e.encounter_datetime)) AS consultation_day,
-           LEAD(e.encounter_datetime) OVER (PARTITION BY e.patient_id ORDER BY e.encounter_datetime, e.encounter_id) AS next_datetime,
-           EXISTS (SELECT 1 FROM encounter echo
-                   JOIN encounter_type et ON et.encounter_type_id = echo.encounter_type AND et.uuid = '730f5ec2-7102-55d0-8602-2d792844f245'
-                   WHERE echo.patient_id = e.patient_id AND echo.voided = 0
-                     AND echo.encounter_datetime >= DATE_SUB(DATE(e.encounter_datetime), INTERVAL 394 DAY)
-                     AND echo.encounter_datetime < DATE_ADD(DATE(e.encounter_datetime), INTERVAL 1 DAY)) AS with_echo,
            EXISTS (SELECT 1 FROM recommendation_group rg WHERE rg.encounter_id = e.encounter_id) AS with_recommendation
     FROM encounter e
     WHERE e.voided = 0
       AND e.encounter_type = (SELECT encounter_type_id FROM encounter_type WHERE uuid = 'c2503561-c00d-5460-8157-43d594472b4a')
 ),
--- The active patients' consultations each point counts: those in the 365 days to it, and the latest by it
+-- Each with the one after it by that day, then the time it was saved, then its id, so the latest by a point is known
+consultation_encounter AS (
+    SELECT c.encounter_id, c.patient_id, c.encounter_datetime, c.consultation_day,
+           LEAD(c.consultation_day) OVER (PARTITION BY c.patient_id
+                                          ORDER BY c.consultation_day, c.encounter_datetime, c.encounter_id) AS next_day,
+           EXISTS (SELECT 1 FROM encounter echo
+                   JOIN encounter_type et ON et.encounter_type_id = echo.encounter_type AND et.uuid = '730f5ec2-7102-55d0-8602-2d792844f245'
+                   WHERE echo.patient_id = c.patient_id AND echo.voided = 0
+                     AND DATE(COALESCE((SELECT MAX(echo_cd.value_datetime) FROM obs echo_cd
+                               WHERE echo_cd.encounter_id = echo.encounter_id AND echo_cd.voided = 0
+                                 AND echo_cd.concept_id = (SELECT concept_id FROM concept WHERE uuid = '911be530-9457-54be-8515-4bbcdb832ccb')),
+                              echo.encounter_datetime))
+                         BETWEEN DATE_SUB(c.consultation_day, INTERVAL 394 DAY) AND c.consultation_day) AS with_echo,
+           c.with_recommendation
+    FROM consultation_dated c
+),
+-- The active patients' consultations each point counts: those in the 365 days to it, and the latest by it, by the
+-- consultation's day (AR-272)
 all_consultation AS (
-    SELECT r.d, c.encounter_id, c.patient_id, c.encounter_datetime, c.with_echo, c.with_recommendation,
-           (c.next_datetime IS NULL OR c.next_datetime >= DATE_ADD(r.d, INTERVAL 1 DAY)) AS latest
+    SELECT r.d, c.encounter_id, c.patient_id, c.consultation_day, c.with_echo, c.with_recommendation,
+           (c.next_day IS NULL OR c.next_day > r.d) AS latest
     FROM registrant r
-    JOIN consultation_encounter c ON c.patient_id = r.patient_id AND c.encounter_datetime < DATE_ADD(r.d, INTERVAL 1 DAY)
+    JOIN consultation_encounter c ON c.patient_id = r.patient_id AND c.consultation_day <= r.d
     WHERE r.active
-      AND (c.encounter_datetime >= DATE_SUB(r.d, INTERVAL 365 DAY)
-           OR c.next_datetime IS NULL OR c.next_datetime >= DATE_ADD(r.d, INTERVAL 1 DAY))
+      AND (c.consultation_day >= DATE_SUB(r.d, INTERVAL 365 DAY)
+           OR c.next_day IS NULL OR c.next_day > r.d)
 ),
 -- Procedures done in the period to each point: each surgery or catheterization recorded on Procedures and Outcomes,
 -- by its Date of Procedure (else its encounter's day), after the point before and by the point, for a patient
@@ -217,7 +238,7 @@ procedure_clinic AS (
 consultation AS (
     SELECT c.d, c.patient_id, c.with_echo, c.with_recommendation
     FROM all_consultation c
-    WHERE c.encounter_datetime >= DATE_SUB(c.d, INTERVAL 365 DAY)
+    WHERE c.consultation_day >= DATE_SUB(c.d, INTERVAL 365 DAY)
 ),
 -- The active patients seen in the 210 days to each point: a consultation (by its Date of Consultation Visit), a BPG injection, or an oral adherence
 -- entry (an Oral Adherence record with an estimate, by its Estimate Date, else its encounter's day) in them, as the

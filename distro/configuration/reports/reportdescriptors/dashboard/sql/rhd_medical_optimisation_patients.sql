@@ -35,21 +35,30 @@ WITH active AS (
                                                                 '695f2990-236f-5d7c-b8aa-ddbdb22400f4'))
       ))
 ),
+-- A consultation is dated by its Date of Consultation Visit, else the day it was saved, and counts by the end date on
+-- that day (AR-272)
 consultation AS (
-    SELECT e.encounter_id, e.patient_id, e.encounter_datetime
-    FROM encounter e
-    JOIN active a ON a.patient_id = e.patient_id
-    WHERE e.voided = 0
-      AND e.encounter_type = (SELECT encounter_type_id FROM encounter_type WHERE uuid = 'c2503561-c00d-5460-8157-43d594472b4a')
-      AND e.encounter_datetime < DATE_ADD(DATE(@endDate), INTERVAL 1 DAY)
+    SELECT c.* FROM (
+        SELECT e.encounter_id, e.patient_id, e.encounter_datetime,
+               DATE(COALESCE((SELECT MAX(e_cd.value_datetime) FROM obs e_cd
+                         WHERE e_cd.encounter_id = e.encounter_id AND e_cd.voided = 0
+                           AND e_cd.concept_id = (SELECT concept_id FROM concept WHERE uuid = 'c3edefd2-5777-5084-b01e-fd4ca0e40162')),
+                        e.encounter_datetime)) AS consultation_day
+        FROM encounter e
+        JOIN active a ON a.patient_id = e.patient_id
+        WHERE e.voided = 0
+          AND e.encounter_type = (SELECT encounter_type_id FROM encounter_type WHERE uuid = 'c2503561-c00d-5460-8157-43d594472b4a')
+    ) c
+    WHERE c.consultation_day <= DATE(@endDate)
 ),
+-- The latest by its day, then the time it was saved, then its id, so an older visit typed in later does not take over
 latest_consultation AS (
     SELECT c.encounter_id, c.patient_id, c.encounter_datetime
     FROM consultation c
     WHERE NOT EXISTS (SELECT 1 FROM consultation later
                       WHERE later.patient_id = c.patient_id
-                        AND (later.encounter_datetime > c.encounter_datetime
-                             OR (later.encounter_datetime = c.encounter_datetime AND later.encounter_id > c.encounter_id)))
+                        AND (later.consultation_day, later.encounter_datetime, later.encounter_id)
+                            > (c.consultation_day, c.encounter_datetime, c.encounter_id))
 ),
 -- Each interventional recommendation in a latest consultation, and whether its procedure is recorded on Procedures and
 -- Outcomes on or after the consultation's day (AR-162), as the Procedural Waiting List reads it. A group whose
@@ -88,8 +97,12 @@ echo_done AS (
     JOIN active a ON a.patient_id = e.patient_id
     JOIN form f ON f.form_id = e.form_id AND f.uuid = '88e54fb0-1243-3f7a-b925-f64648ca6635'
     WHERE e.voided = 0
-      AND e.encounter_datetime >= DATE_SUB(DATE(@endDate), INTERVAL 395 DAY)
-      AND e.encounter_datetime < DATE_ADD(DATE(@endDate), INTERVAL 1 DAY)
+      -- By its Date of Echocardiogram, else the day it was saved (AR-272)
+      AND DATE(COALESCE((SELECT MAX(e_cd.value_datetime) FROM obs e_cd
+                WHERE e_cd.encounter_id = e.encounter_id AND e_cd.voided = 0
+                  AND e_cd.concept_id = (SELECT concept_id FROM concept WHERE uuid = '911be530-9457-54be-8515-4bbcdb832ccb')),
+               e.encounter_datetime))
+          BETWEEN DATE_SUB(DATE(@endDate), INTERVAL 395 DAY) AND DATE(@endDate)
 ),
 retained AS (
     SELECT a.patient_id
@@ -106,21 +119,35 @@ retained AS (
                     AND DATE(adh.last_given) <= DATE(@endDate))
 ),
 -- The latest medication answer, as RHD INR review due reads it: warfarin or the other vitamin K antagonist, not stopped.
+-- An answer is dated by its consultation's Date of Consultation Visit, else the time it was saved (AR-272).
 warfarin AS (
     SELECT DISTINCT w.person_id AS patient_id
     FROM obs w
     JOIN active a ON a.patient_id = w.person_id
     WHERE w.voided = 0 AND w.obs_group_id IS NOT NULL
       AND w.concept_id = (SELECT concept_id FROM concept WHERE uuid = '0734567e-4f0a-5090-9d74-b953921a30e6')
-      AND w.obs_datetime < DATE_ADD(DATE(@endDate), INTERVAL 1 DAY)
+      AND DATE(COALESCE((SELECT MAX(w_cd.value_datetime) FROM obs w_cd
+                WHERE w_cd.encounter_id = w.encounter_id AND w_cd.voided = 0
+                  AND w_cd.concept_id = (SELECT concept_id FROM concept WHERE uuid = 'c3edefd2-5777-5084-b01e-fd4ca0e40162')),
+               w.obs_datetime)) <= DATE(@endDate)
       AND w.value_coded IN ((SELECT concept_id FROM concept WHERE uuid = '5e97fe35-58df-4925-bba7-7c49d75268a1'),
                             (SELECT concept_id FROM concept WHERE uuid = '3c7f8916-3ab5-5678-83c5-be7c7bb1f5e7'))
       AND NOT EXISTS (SELECT 1 FROM obs ws WHERE ws.obs_group_id = w.obs_group_id AND ws.voided = 0
                         AND ws.concept_id = (SELECT concept_id FROM concept WHERE uuid = 'd75edc42-3213-5a06-9228-4e5735b9594b'))
       AND NOT EXISTS (SELECT 1 FROM obs w2 WHERE w2.person_id = w.person_id AND w2.voided = 0 AND w2.concept_id = w.concept_id
                         AND w2.value_coded IS NOT NULL AND w2.obs_group_id IS NOT NULL
-                        AND w2.obs_datetime < DATE_ADD(DATE(@endDate), INTERVAL 1 DAY)
-                        AND (w2.obs_datetime > w.obs_datetime OR (w2.obs_datetime = w.obs_datetime AND w2.encounter_id > w.encounter_id)))
+                        AND DATE(COALESCE((SELECT MAX(w2_cd.value_datetime) FROM obs w2_cd
+                                  WHERE w2_cd.encounter_id = w2.encounter_id AND w2_cd.voided = 0
+                                    AND w2_cd.concept_id = (SELECT concept_id FROM concept WHERE uuid = 'c3edefd2-5777-5084-b01e-fd4ca0e40162')),
+                                 w2.obs_datetime)) <= DATE(@endDate)
+                        AND (DATE(COALESCE((SELECT MAX(w2_cd.value_datetime) FROM obs w2_cd
+                                       WHERE w2_cd.encounter_id = w2.encounter_id AND w2_cd.voided = 0
+                                         AND w2_cd.concept_id = (SELECT concept_id FROM concept WHERE uuid = 'c3edefd2-5777-5084-b01e-fd4ca0e40162')),
+                                      w2.obs_datetime)), w2.obs_datetime, w2.encounter_id)
+                            > (DATE(COALESCE((SELECT MAX(w_cd.value_datetime) FROM obs w_cd
+                                         WHERE w_cd.encounter_id = w.encounter_id AND w_cd.voided = 0
+                                           AND w_cd.concept_id = (SELECT concept_id FROM concept WHERE uuid = 'c3edefd2-5777-5084-b01e-fd4ca0e40162')),
+                                        w.obs_datetime)), w.obs_datetime, w.encounter_id))
 ),
 inr_done AS (
     SELECT DISTINCT e.patient_id
@@ -128,8 +155,12 @@ inr_done AS (
     JOIN warfarin w ON w.patient_id = e.patient_id
     WHERE e.voided = 0
       AND e.encounter_type = (SELECT encounter_type_id FROM encounter_type WHERE uuid = 'b4bb88a3-9a04-5142-85bd-bb63c270f632')
-      AND e.encounter_datetime >= DATE_SUB(DATE(@endDate), INTERVAL 90 DAY)
-      AND e.encounter_datetime < DATE_ADD(DATE(@endDate), INTERVAL 1 DAY)
+      -- By its latest Date Tested, else the day it was saved (AR-272)
+      AND DATE(COALESCE((SELECT MAX(e_cd.value_datetime) FROM obs e_cd
+                WHERE e_cd.encounter_id = e.encounter_id AND e_cd.voided = 0
+                  AND e_cd.concept_id = (SELECT concept_id FROM concept WHERE uuid = 'be9041b1-3948-5de0-a8b1-974e84b95715')),
+               e.encounter_datetime))
+          BETWEEN DATE_SUB(DATE(@endDate), INTERVAL 90 DAY) AND DATE(@endDate)
 ),
 -- The rows behind @measure's done (@outcome = 'done') or not done ('notDone'), both when it is empty: consultations
 -- one row per consultation, interventions one per recommendation, every other measure one per patient
@@ -148,8 +179,8 @@ done_or_not AS (
     SELECT 'warfarin', w.patient_id, i.patient_id IS NOT NULL, NULL
     FROM warfarin w LEFT JOIN inr_done i ON i.patient_id = w.patient_id
     UNION ALL
-    SELECT 'consultations', c.patient_id, 1, c.encounter_datetime FROM consultation c
-    WHERE c.encounter_datetime >= DATE_SUB(DATE(@endDate), INTERVAL 365 DAY)
+    SELECT 'consultations', c.patient_id, 1, CAST(c.consultation_day AS DATETIME) FROM consultation c
+    WHERE c.consultation_day >= DATE_SUB(DATE(@endDate), INTERVAL 365 DAY)
 ),
 figure AS (
     SELECT patient_id, IF(done, 'Done', 'Not done') AS value, date

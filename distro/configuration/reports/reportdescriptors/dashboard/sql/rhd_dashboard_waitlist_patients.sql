@@ -46,7 +46,8 @@ patient_at AS (
             AND (pp.date_completed IS NULL OR DATE(pp.date_completed) > DATE(@endDate))
       )
 ),
--- The consultation's day is its Date of Consultation Visit, else the day it was saved (AR-258)
+-- The consultation's day is its Date of Consultation Visit, else the day it was saved (AR-258), and it counts by the
+-- end date on that day (AR-272)
 consultation AS (
     SELECT e.encounter_id, e.patient_id, e.encounter_datetime,
            DATE(COALESCE((SELECT MAX(e_cd.value_datetime) FROM obs e_cd
@@ -56,7 +57,11 @@ consultation AS (
     FROM encounter e
     JOIN form f ON f.form_id = e.form_id AND f.uuid = '4b063fc7-996f-3001-8500-8940e201be8f'
     JOIN clinic_patient cp ON cp.person_id = e.patient_id
-    WHERE e.voided = 0 AND e.encounter_datetime < DATE_ADD(DATE(@endDate), INTERVAL 1 DAY)
+    WHERE e.voided = 0
+      AND DATE(COALESCE((SELECT MAX(e_cd.value_datetime) FROM obs e_cd
+                WHERE e_cd.encounter_id = e.encounter_id AND e_cd.voided = 0
+                  AND e_cd.concept_id = (SELECT concept_id FROM concept WHERE uuid = 'c3edefd2-5777-5084-b01e-fd4ca0e40162')),
+               e.encounter_datetime)) <= DATE(@endDate)
 ),
 -- Each recommendation is an obs group of Interventional Recommendation(s) whose procedure member has the same concept
 recorded_recommendation AS (
@@ -113,13 +118,13 @@ open_recommendation AS (
     SELECT r.* FROM recommendation r
     JOIN patient_at pa ON pa.person_id = r.patient_id
     WHERE (r.completed_on IS NULL OR r.completed_on >= DATE_ADD(DATE(@endDate), INTERVAL 1 DAY))
+      -- Latest by the consultation's day, then the time it was saved, then its id, so an older visit typed in later
+      -- does not take over (AR-272)
       AND NOT EXISTS (
-          SELECT 1 FROM encounter later
-          JOIN form lf ON lf.form_id = later.form_id AND lf.uuid = '4b063fc7-996f-3001-8500-8940e201be8f'
-          WHERE later.patient_id = r.patient_id AND later.voided = 0
-            AND later.encounter_datetime < DATE_ADD(DATE(@endDate), INTERVAL 1 DAY)
-            AND (later.encounter_datetime > r.encounter_datetime
-                 OR (later.encounter_datetime = r.encounter_datetime AND later.encounter_id > r.encounter_id))
+          SELECT 1 FROM consultation later
+          WHERE later.patient_id = r.patient_id
+            AND (later.consultation_day, later.encounter_datetime, later.encounter_id)
+                > (r.consultation_day, r.encounter_datetime, r.encounter_id)
       )
 ),
 -- open: one row per open recommendation, of @procedure's group and @urgency when set, naming its own procedure; total:

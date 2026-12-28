@@ -149,7 +149,12 @@ SELECT
                 FROM obs o_last
                 WHERE o_last.person_id = p.person_id AND o_last.voided = 0 AND o_last.value_coded IS NOT NULL
                   AND o_last.concept_id = (SELECT concept_id FROM concept WHERE uuid = '668e0221-8b41-5669-9ad8-78e193d42494')
-                ORDER BY o_last.obs_datetime DESC, o_last.obs_id DESC LIMIT 1
+                -- By its consultation's Date of Consultation Visit, else the time it was saved (AR-272)
+                ORDER BY DATE(COALESCE((SELECT MAX(o_last_cd.value_datetime) FROM obs o_last_cd
+                                   WHERE o_last_cd.encounter_id = o_last.encounter_id AND o_last_cd.voided = 0
+                                     AND o_last_cd.concept_id = (SELECT concept_id FROM concept WHERE uuid = 'c3edefd2-5777-5084-b01e-fd4ca0e40162')),
+                                  o_last.obs_datetime)) DESC,
+                         o_last.obs_datetime DESC, o_last.obs_id DESC LIMIT 1
               )
           AND NOT EXISTS (
                 SELECT 1 FROM obs o_stop
@@ -184,13 +189,21 @@ SELECT
               SELECT 1 FROM encounter later
               WHERE later.patient_id = e_amt.patient_id AND later.encounter_type = e_amt.encounter_type
                 AND later.voided = 0
-                AND (later.encounter_datetime > e_amt.encounter_datetime
-                     OR (later.encounter_datetime = e_amt.encounter_datetime AND later.encounter_id > e_amt.encounter_id))
+                -- Later by Date of Consultation Visit, else the day it was saved, then the time it was saved (AR-272)
+                AND (DATE(COALESCE((SELECT MAX(later_cd.value_datetime) FROM obs later_cd
+                               WHERE later_cd.encounter_id = later.encounter_id AND later_cd.voided = 0
+                                 AND later_cd.concept_id = (SELECT concept_id FROM concept WHERE uuid = 'c3edefd2-5777-5084-b01e-fd4ca0e40162')),
+                              later.encounter_datetime)), later.encounter_datetime, later.encounter_id)
+                    > (DATE(COALESCE((SELECT MAX(e_amt_cd.value_datetime) FROM obs e_amt_cd
+                                 WHERE e_amt_cd.encounter_id = e_amt.encounter_id AND e_amt_cd.voided = 0
+                                   AND e_amt_cd.concept_id = (SELECT concept_id FROM concept WHERE uuid = 'c3edefd2-5777-5084-b01e-fd4ca0e40162')),
+                                e_amt.encounter_datetime)), e_amt.encounter_datetime, e_amt.encounter_id)
           )
         ORDER BY amt.obs_id DESC LIMIT 1
     )                                                               AS next_consultation_date,
 
-    -- Next INR test: the Next INR Date on the latest RHD INR Monitoring, none when that one leaves it blank
+    -- Next INR test: the Next INR Date on the latest RHD INR Monitoring, none when that one leaves it blank. The latest
+    -- by its latest Date Tested, else the day it was saved, then the time it was saved (AR-272)
     (
         SELECT DATE(nx.value_datetime)
         FROM encounter e_inr
@@ -198,7 +211,11 @@ SELECT
             AND nx.concept_id = (SELECT concept_id FROM concept WHERE uuid = '5096AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA')
         WHERE e_inr.patient_id = p.person_id AND e_inr.voided = 0
           AND e_inr.encounter_type = (SELECT encounter_type_id FROM encounter_type WHERE uuid = 'b4bb88a3-9a04-5142-85bd-bb63c270f632')
-        ORDER BY e_inr.encounter_datetime DESC, e_inr.encounter_id DESC LIMIT 1
+        ORDER BY DATE(COALESCE((SELECT MAX(e_inr_cd.value_datetime) FROM obs e_inr_cd
+                           WHERE e_inr_cd.encounter_id = e_inr.encounter_id AND e_inr_cd.voided = 0
+                             AND e_inr_cd.concept_id = (SELECT concept_id FROM concept WHERE uuid = 'be9041b1-3948-5de0-a8b1-974e84b95715')),
+                          e_inr.encounter_datetime)) DESC,
+                 e_inr.encounter_datetime DESC, e_inr.encounter_id DESC LIMIT 1
     )                                                               AS next_inr_date,
 
     -- No prescription also needs the latest consultation to prescribe none in force, as the table is rebuilt nightly.
@@ -216,7 +233,12 @@ SELECT
                         FROM obs o_last
                         WHERE o_last.person_id = p.person_id AND o_last.voided = 0 AND o_last.value_coded IS NOT NULL
                           AND o_last.concept_id = (SELECT concept_id FROM concept WHERE uuid = '668e0221-8b41-5669-9ad8-78e193d42494')
-                        ORDER BY o_last.obs_datetime DESC, o_last.obs_id DESC LIMIT 1
+                        -- By its consultation's Date of Consultation Visit, else the time it was saved (AR-272)
+                        ORDER BY DATE(COALESCE((SELECT MAX(o_last_cd.value_datetime) FROM obs o_last_cd
+                                           WHERE o_last_cd.encounter_id = o_last.encounter_id AND o_last_cd.voided = 0
+                                             AND o_last_cd.concept_id = (SELECT concept_id FROM concept WHERE uuid = 'c3edefd2-5777-5084-b01e-fd4ca0e40162')),
+                                          o_last.obs_datetime)) DESC,
+                                 o_last.obs_datetime DESC, o_last.obs_id DESC LIMIT 1
                       )
                   -- Any Date Stopped, even a future one, stops the prescription, as ACT Core and ACT 2.0 count it.
                   AND NOT EXISTS (
@@ -272,7 +294,16 @@ SELECT
             FROM obs g_first
             JOIN encounter e_first ON e_first.encounter_id = g_first.encounter_id AND e_first.voided = 0
                 AND e_first.patient_id = p.person_id
-                AND e_first.form_id = e_rec.form_id AND e_first.encounter_datetime <= e_rec.encounter_datetime
+                AND e_first.form_id = e_rec.form_id
+                -- Not after the latest consultation, in the order that picks it (AR-272)
+                AND (DATE(COALESCE((SELECT MAX(e_first_cd.value_datetime) FROM obs e_first_cd
+                               WHERE e_first_cd.encounter_id = e_first.encounter_id AND e_first_cd.voided = 0
+                                 AND e_first_cd.concept_id = (SELECT concept_id FROM concept WHERE uuid = 'c3edefd2-5777-5084-b01e-fd4ca0e40162')),
+                              e_first.encounter_datetime)), e_first.encounter_datetime, e_first.encounter_id)
+                    <= (DATE(COALESCE((SELECT MAX(e_rec_cd.value_datetime) FROM obs e_rec_cd
+                                  WHERE e_rec_cd.encounter_id = e_rec.encounter_id AND e_rec_cd.voided = 0
+                                    AND e_rec_cd.concept_id = (SELECT concept_id FROM concept WHERE uuid = 'c3edefd2-5777-5084-b01e-fd4ca0e40162')),
+                                 e_rec.encounter_datetime)), e_rec.encounter_datetime, e_rec.encounter_id)
             JOIN obs proc_first ON proc_first.obs_group_id = g_first.obs_id AND proc_first.voided = 0
                 AND proc_first.person_id = p.person_id
                 AND proc_first.concept_id = g_rec.concept_id AND proc_first.value_coded = proc_rec.value_coded
@@ -306,8 +337,15 @@ SELECT
           AND NOT EXISTS (
               SELECT 1 FROM encounter later
               WHERE later.patient_id = e_rec.patient_id AND later.form_id = e_rec.form_id AND later.voided = 0
-                AND (later.encounter_datetime > e_rec.encounter_datetime
-                     OR (later.encounter_datetime = e_rec.encounter_datetime AND later.encounter_id > e_rec.encounter_id))
+                -- Later by Date of Consultation Visit, else the day it was saved, then the time it was saved (AR-272)
+                AND (DATE(COALESCE((SELECT MAX(later_cd.value_datetime) FROM obs later_cd
+                               WHERE later_cd.encounter_id = later.encounter_id AND later_cd.voided = 0
+                                 AND later_cd.concept_id = (SELECT concept_id FROM concept WHERE uuid = 'c3edefd2-5777-5084-b01e-fd4ca0e40162')),
+                              later.encounter_datetime)), later.encounter_datetime, later.encounter_id)
+                    > (DATE(COALESCE((SELECT MAX(e_rec_cd.value_datetime) FROM obs e_rec_cd
+                                 WHERE e_rec_cd.encounter_id = e_rec.encounter_id AND e_rec_cd.voided = 0
+                                   AND e_rec_cd.concept_id = (SELECT concept_id FROM concept WHERE uuid = 'c3edefd2-5777-5084-b01e-fd4ca0e40162')),
+                                e_rec.encounter_datetime)), e_rec.encounter_datetime, e_rec.encounter_id)
           )
           -- Not done on Procedures and Outcomes on or after this consultation's day (AR-162)
           AND NOT EXISTS (

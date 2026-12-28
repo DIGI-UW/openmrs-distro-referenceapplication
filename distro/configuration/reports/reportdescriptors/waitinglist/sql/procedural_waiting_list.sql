@@ -25,7 +25,16 @@ SELECT
         FROM obs g_first
         JOIN encounter e_first ON e_first.encounter_id = g_first.encounter_id AND e_first.voided = 0
             AND e_first.patient_id = p.person_id
-            AND e_first.form_id = e.form_id AND e_first.encounter_datetime <= e.encounter_datetime
+            AND e_first.form_id = e.form_id
+            -- Not after the latest consultation, in the order that picks it (AR-272)
+            AND (DATE(COALESCE((SELECT MAX(e_first_cd.value_datetime) FROM obs e_first_cd
+                           WHERE e_first_cd.encounter_id = e_first.encounter_id AND e_first_cd.voided = 0
+                             AND e_first_cd.concept_id = (SELECT concept_id FROM concept WHERE uuid = 'c3edefd2-5777-5084-b01e-fd4ca0e40162')),
+                          e_first.encounter_datetime)), e_first.encounter_datetime, e_first.encounter_id)
+                <= (DATE(COALESCE((SELECT MAX(e_cd.value_datetime) FROM obs e_cd
+                              WHERE e_cd.encounter_id = e.encounter_id AND e_cd.voided = 0
+                                AND e_cd.concept_id = (SELECT concept_id FROM concept WHERE uuid = 'c3edefd2-5777-5084-b01e-fd4ca0e40162')),
+                             e.encounter_datetime)), e.encounter_datetime, e.encounter_id)
         JOIN obs proc_first ON proc_first.obs_group_id = g_first.obs_id AND proc_first.voided = 0
             AND proc_first.person_id = p.person_id
             AND proc_first.concept_id = g.concept_id AND proc_first.value_coded = proc.value_coded
@@ -58,7 +67,8 @@ SELECT
         WHEN (SELECT CAST(property_value AS UNSIGNED) FROM global_property WHERE property = 'concept.false') THEN 'No'
         ELSE contra_name.name
     END)                                                            AS contraindications,
-    -- From the latest RHD Echocardiogram; blank when that echo did not answer it
+    -- From the latest RHD Echocardiogram, by its Date of Echocardiogram, else the day it was saved, then the time it was
+    -- saved (AR-272); blank when that echo did not answer it
     (
         SELECT cn_echo.name
         FROM encounter e_echo
@@ -68,7 +78,11 @@ SELECT
         LEFT JOIN concept_name cn_echo ON cn_echo.concept_id = o_echo.value_coded
             AND cn_echo.locale = 'en' AND cn_echo.locale_preferred = 1 AND cn_echo.voided = 0
         WHERE e_echo.patient_id = p.person_id AND e_echo.voided = 0
-        ORDER BY e_echo.encounter_datetime DESC, e_echo.encounter_id DESC LIMIT 1
+        ORDER BY DATE(COALESCE((SELECT MAX(e_echo_cd.value_datetime) FROM obs e_echo_cd
+                           WHERE e_echo_cd.encounter_id = e_echo.encounter_id AND e_echo_cd.voided = 0
+                             AND e_echo_cd.concept_id = (SELECT concept_id FROM concept WHERE uuid = '911be530-9457-54be-8515-4bbcdb832ccb')),
+                          e_echo.encounter_datetime)) DESC,
+                 e_echo.encounter_datetime DESC, e_echo.encounter_id DESC LIMIT 1
     )                                                               AS suitable_for_repair,
 
     MAX(cardiac_loc.name)                                           AS cardiac_clinic,
@@ -125,12 +139,19 @@ LEFT JOIN location cardiac_loc ON cardiac_loc.location_id = pa_cardiac.value
 LEFT JOIN location primary_loc ON primary_loc.location_id = pa_primary.value
 
 WHERE e.voided = 0
-    -- The patient's latest RHD Consultation Visit
+    -- The patient's latest RHD Consultation Visit, by its Date of Consultation Visit, else the day it was saved, then
+    -- the time it was saved (AR-272)
     AND NOT EXISTS (
         SELECT 1 FROM encounter later
         WHERE later.patient_id = e.patient_id AND later.form_id = e.form_id AND later.voided = 0
-          AND (later.encounter_datetime > e.encounter_datetime
-               OR (later.encounter_datetime = e.encounter_datetime AND later.encounter_id > e.encounter_id))
+          AND (DATE(COALESCE((SELECT MAX(later_cd.value_datetime) FROM obs later_cd
+                         WHERE later_cd.encounter_id = later.encounter_id AND later_cd.voided = 0
+                           AND later_cd.concept_id = (SELECT concept_id FROM concept WHERE uuid = 'c3edefd2-5777-5084-b01e-fd4ca0e40162')),
+                        later.encounter_datetime)), later.encounter_datetime, later.encounter_id)
+              > (DATE(COALESCE((SELECT MAX(e_cd.value_datetime) FROM obs e_cd
+                           WHERE e_cd.encounter_id = e.encounter_id AND e_cd.voided = 0
+                             AND e_cd.concept_id = (SELECT concept_id FROM concept WHERE uuid = 'c3edefd2-5777-5084-b01e-fd4ca0e40162')),
+                          e.encounter_datetime)), e.encounter_datetime, e.encounter_id)
     )
     -- Enrolled in the RHD Registry now
     AND EXISTS (

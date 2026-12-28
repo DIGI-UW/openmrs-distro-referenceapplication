@@ -66,13 +66,22 @@ rhd AS (
 ),
 -- The regimens in the latest consultation recording one, without a Date Stopped, as the care cascade reads them
 sap_encounter AS (
-    SELECT o.person_id,
-           SUBSTRING_INDEX(GROUP_CONCAT(o.encounter_id ORDER BY o.obs_datetime DESC, o.obs_id DESC), ',', 1) AS encounter_id
-    FROM obs o
-    JOIN rhd r ON r.patient_id = o.person_id
-    WHERE o.voided = 0 AND o.value_coded IS NOT NULL AND o.obs_datetime < DATE_ADD(DATE(@endDate), INTERVAL 1 DAY)
-      AND o.concept_id = (SELECT concept_id FROM concept WHERE uuid = '668e0221-8b41-5669-9ad8-78e193d42494')
-    GROUP BY o.person_id
+    SELECT s.person_id,
+           SUBSTRING_INDEX(GROUP_CONCAT(s.encounter_id ORDER BY s.sap_day DESC, s.obs_datetime DESC, s.obs_id DESC), ',', 1) AS encounter_id
+    FROM (
+        -- Each answer dated by its consultation's Date of Consultation Visit, else the day it was saved (AR-272)
+        SELECT o.person_id, o.encounter_id, o.obs_datetime, o.obs_id,
+               DATE(COALESCE((SELECT MAX(o_cd.value_datetime) FROM obs o_cd
+                         WHERE o_cd.encounter_id = o.encounter_id AND o_cd.voided = 0
+                           AND o_cd.concept_id = (SELECT concept_id FROM concept WHERE uuid = 'c3edefd2-5777-5084-b01e-fd4ca0e40162')),
+                        o.obs_datetime)) AS sap_day
+        FROM obs o
+        JOIN rhd r ON r.patient_id = o.person_id
+        WHERE o.voided = 0 AND o.value_coded IS NOT NULL
+          AND o.concept_id = (SELECT concept_id FROM concept WHERE uuid = '668e0221-8b41-5669-9ad8-78e193d42494')
+    ) s
+    WHERE s.sap_day <= DATE(@endDate)
+    GROUP BY s.person_id
 ),
 sap_in_force AS (
     SELECT o.person_id, ans.uuid AS regimen_uuid
@@ -95,20 +104,30 @@ bpg AS (
     WHERE regimen_uuid IN ('50be4b26-6c5b-5aaa-9254-3bfd313b4522','2f3ee632-dd14-51b0-a4ec-de10e7958019',
                            '91230c88-6a90-5d45-af50-fa6155fe5dd7')
 ),
--- Every consultation by the end date of the active patients, and whether it is their latest
+-- Every consultation by the end date of the active patients, dated by its Date of Consultation Visit, else the day it
+-- was saved
+consultation_dated AS (
+    SELECT c.* FROM (
+        SELECT e.encounter_id, e.patient_id, e.encounter_datetime,
+               DATE(COALESCE((SELECT MAX(e_cd.value_datetime) FROM obs e_cd
+                         WHERE e_cd.encounter_id = e.encounter_id AND e_cd.voided = 0
+                           AND e_cd.concept_id = (SELECT concept_id FROM concept WHERE uuid = 'c3edefd2-5777-5084-b01e-fd4ca0e40162')),
+                        e.encounter_datetime)) AS consultation_day
+        FROM encounter e
+        JOIN registrant r ON r.patient_id = e.patient_id AND r.active
+        WHERE e.voided = 0
+          AND e.encounter_type = (SELECT encounter_type_id FROM encounter_type WHERE uuid = 'c2503561-c00d-5460-8157-43d594472b4a')
+    ) c
+    WHERE c.consultation_day <= DATE(@endDate)
+),
+-- and whether it is their latest, by that day, then the time it was saved, then its id (AR-272)
 all_consultation AS (
-    SELECT e.encounter_id, e.patient_id, e.encounter_datetime,
-           NOT EXISTS (SELECT 1 FROM encounter later
-                       WHERE later.patient_id = e.patient_id AND later.voided = 0
-                         AND later.encounter_type = e.encounter_type
-                         AND later.encounter_datetime < DATE_ADD(DATE(@endDate), INTERVAL 1 DAY)
-                         AND (later.encounter_datetime > e.encounter_datetime
-                              OR (later.encounter_datetime = e.encounter_datetime AND later.encounter_id > e.encounter_id))) AS latest
-    FROM encounter e
-    JOIN registrant r ON r.patient_id = e.patient_id AND r.active
-    WHERE e.voided = 0
-      AND e.encounter_type = (SELECT encounter_type_id FROM encounter_type WHERE uuid = 'c2503561-c00d-5460-8157-43d594472b4a')
-      AND e.encounter_datetime < DATE_ADD(DATE(@endDate), INTERVAL 1 DAY)
+    SELECT c.encounter_id, c.patient_id, c.encounter_datetime, c.consultation_day,
+           NOT EXISTS (SELECT 1 FROM consultation_dated later
+                       WHERE later.patient_id = c.patient_id
+                         AND (later.consultation_day, later.encounter_datetime, later.encounter_id)
+                             > (c.consultation_day, c.encounter_datetime, c.encounter_id)) AS latest
+    FROM consultation_dated c
 ),
 -- Each interventional recommendation, as rhd_medical_optimisation.sql counts it
 recommendation AS (
@@ -163,17 +182,21 @@ procedure_clinic AS (
     UNION ALL
     SELECT d, NULL, COUNT(*) FROM procedure_done GROUP BY d
 ),
--- The consultations in the 365 days to the end date, each with whether an echo fell in the 13 months to it
+-- The consultations in the 365 days to the end date, each with whether an echo fell in the 13 months to it, each by
+-- the date the clinician entered, else the day it was saved (AR-272)
 consultation AS (
     SELECT c.patient_id,
            EXISTS (SELECT 1 FROM encounter echo
                    JOIN encounter_type et ON et.encounter_type_id = echo.encounter_type AND et.uuid = '730f5ec2-7102-55d0-8602-2d792844f245'
                    WHERE echo.patient_id = c.patient_id AND echo.voided = 0
-                     AND echo.encounter_datetime >= DATE_SUB(DATE(c.encounter_datetime), INTERVAL 394 DAY)
-                     AND echo.encounter_datetime < DATE_ADD(DATE(c.encounter_datetime), INTERVAL 1 DAY)) AS with_echo,
+                     AND DATE(COALESCE((SELECT MAX(echo_cd.value_datetime) FROM obs echo_cd
+                               WHERE echo_cd.encounter_id = echo.encounter_id AND echo_cd.voided = 0
+                                 AND echo_cd.concept_id = (SELECT concept_id FROM concept WHERE uuid = '911be530-9457-54be-8515-4bbcdb832ccb')),
+                              echo.encounter_datetime))
+                         BETWEEN DATE_SUB(c.consultation_day, INTERVAL 394 DAY) AND c.consultation_day) AS with_echo,
            EXISTS (SELECT 1 FROM recommendation rc WHERE rc.encounter_id = c.encounter_id) AS with_recommendation
     FROM all_consultation c
-    WHERE c.encounter_datetime >= DATE_SUB(DATE(@endDate), INTERVAL 365 DAY)
+    WHERE c.consultation_day >= DATE_SUB(DATE(@endDate), INTERVAL 365 DAY)
 ),
 -- Each registrant's measures; adherence is ACT Core's rows as of its last run
 measure AS (
