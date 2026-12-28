@@ -182,8 +182,12 @@ measure AS (
                EXISTS (SELECT 1 FROM encounter e
                        JOIN encounter_type et ON et.encounter_type_id = e.encounter_type AND et.uuid = 'c2503561-c00d-5460-8157-43d594472b4a'
                        WHERE e.patient_id = r.patient_id AND e.voided = 0
-                         AND e.encounter_datetime >= DATE_SUB(DATE(@endDate), INTERVAL 210 DAY)
-                         AND e.encounter_datetime < DATE_ADD(DATE(@endDate), INTERVAL 1 DAY))
+                         -- by its Date of Consultation Visit, else the day it was saved (AR-271)
+                         AND DATE(COALESCE((SELECT MAX(e_cd.value_datetime) FROM obs e_cd
+                                   WHERE e_cd.encounter_id = e.encounter_id AND e_cd.voided = 0
+                                     AND e_cd.concept_id = (SELECT concept_id FROM concept WHERE uuid = 'c3edefd2-5777-5084-b01e-fd4ca0e40162')),
+                                  e.encounter_datetime))
+                             BETWEEN DATE_SUB(DATE(@endDate), INTERVAL 210 DAY) AND DATE(@endDate))
                OR EXISTS (SELECT 1 FROM obs d
                           WHERE d.person_id = r.patient_id AND d.voided = 0
                             AND d.concept_id = (SELECT concept_id FROM concept WHERE uuid = '183fb30e-b861-5b7c-806f-7118a40f2b51')
