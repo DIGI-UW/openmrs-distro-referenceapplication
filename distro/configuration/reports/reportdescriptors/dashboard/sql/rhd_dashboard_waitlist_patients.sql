@@ -46,8 +46,13 @@ patient_at AS (
             AND (pp.date_completed IS NULL OR DATE(pp.date_completed) > DATE(@endDate))
       )
 ),
+-- The consultation's day is its Date of Consultation Visit, else the day it was saved (AR-258)
 consultation AS (
-    SELECT e.encounter_id, e.patient_id, e.encounter_datetime
+    SELECT e.encounter_id, e.patient_id, e.encounter_datetime,
+           DATE(COALESCE((SELECT MAX(e_cd.value_datetime) FROM obs e_cd
+                     WHERE e_cd.encounter_id = e.encounter_id AND e_cd.voided = 0
+                       AND e_cd.concept_id = (SELECT concept_id FROM concept WHERE uuid = 'c3edefd2-5777-5084-b01e-fd4ca0e40162')),
+                    e.encounter_datetime)) AS consultation_day
     FROM encounter e
     JOIN form f ON f.form_id = e.form_id AND f.uuid = '4b063fc7-996f-3001-8500-8940e201be8f'
     JOIN clinic_patient cp ON cp.person_id = e.patient_id
@@ -55,7 +60,7 @@ consultation AS (
 ),
 -- Each recommendation is an obs group of Interventional Recommendation(s) whose procedure member has the same concept
 recorded_recommendation AS (
-    SELECT c.encounter_id, c.patient_id, c.encounter_datetime, g.obs_id,
+    SELECT c.encounter_id, c.patient_id, c.encounter_datetime, c.consultation_day, g.obs_id,
            COALESCE(proc_name.name, 'Not given') AS procedure_name,
            CASE WHEN proc_concept.uuid IN ('af9429ff-1b76-55f3-81ca-a9f775d93fb4', 'aca1be99-d090-5078-be63-81353ae89195',
                                            '69678122-dc66-5b8a-93bc-3358d241ad1b', '36b3cc68-c53f-5a23-8380-24dbaf9c88fb')
@@ -77,7 +82,7 @@ recorded_recommendation AS (
               AND pd.concept_id IN ((SELECT concept_id FROM concept WHERE uuid = '46f4af80-b783-59f4-beb1-81144ccf3084'),
                                     (SELECT concept_id FROM concept WHERE uuid = 'bb4a77ee-836a-57e7-a262-632fa22288d2'))
               AND pd.value_coded = proc.value_coded
-              AND DATE(COALESCE(pd_d.value_datetime, pd_e.encounter_datetime)) >= DATE(c.encounter_datetime)) AS performed_on
+              AND DATE(COALESCE(pd_d.value_datetime, pd_e.encounter_datetime)) >= c.consultation_day) AS performed_on
     FROM consultation c
     JOIN obs g ON g.encounter_id = c.encounter_id AND g.voided = 0 AND g.obs_group_id IS NULL
         AND g.concept_id = (SELECT concept_id FROM concept WHERE uuid = 'ce93d393-1df5-587f-bf11-c373eac2ccf4')
@@ -121,13 +126,13 @@ open_recommendation AS (
 -- one row per patient waiting;
 -- performed: one row per recommendation completed in the 365 days to the end date, of @procedure when set
 figure AS (
-    SELECT patient_id, CONCAT(procedure_name, ', ', urgency) AS value, encounter_datetime AS date
+    SELECT patient_id, CONCAT(procedure_name, ', ', urgency) AS value, CAST(consultation_day AS DATETIME) AS date
     FROM open_recommendation
     WHERE COALESCE(NULLIF(@breakdown, ''), 'open') = 'open'
       AND (@procedure IS NULL OR @procedure = '' OR procedure_group = @procedure)
       AND (@urgency IS NULL OR @urgency = '' OR urgency = @urgency)
     UNION ALL
-    SELECT patient_id, GROUP_CONCAT(procedure_name ORDER BY procedure_name SEPARATOR ', '), MIN(encounter_datetime)
+    SELECT patient_id, GROUP_CONCAT(procedure_name ORDER BY procedure_name SEPARATOR ', '), CAST(MIN(consultation_day) AS DATETIME)
     FROM open_recommendation
     WHERE @breakdown = 'total'
     GROUP BY patient_id

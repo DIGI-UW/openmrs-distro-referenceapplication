@@ -2,7 +2,8 @@
 -- Procedural Waiting List
 -- One row per open interventional recommendation in each patient's latest RHD Consultation Visit,
 -- for patients enrolled in the RHD Registry program now. A recommendation is open until the procedure is recorded
--- on Procedures and Outcomes on or after the day of the consultation (AR-162).
+-- on Procedures and Outcomes on or after the day of the consultation (AR-162): its Date of Consultation Visit, else
+-- the day it was saved, which a clinician west of the server sees as the day after the visit (AR-258).
 -- =============================================================================
 SELECT
     MAX(rhd_id.identifier)                                          AS rhd_id,
@@ -16,8 +17,11 @@ SELECT
     MAX(urg_concept.uuid)                                           AS urgency_concept,
 
     -- The first consultation since the procedure was last completed that recommended it, still open.
-    DATE(COALESCE((
-        SELECT MIN(e_first.encounter_datetime)
+    COALESCE((
+        SELECT MIN(DATE(COALESCE((SELECT MAX(e_first_cd.value_datetime) FROM obs e_first_cd
+                  WHERE e_first_cd.encounter_id = e_first.encounter_id AND e_first_cd.voided = 0
+                    AND e_first_cd.concept_id = (SELECT concept_id FROM concept WHERE uuid = 'c3edefd2-5777-5084-b01e-fd4ca0e40162')),
+                 e_first.encounter_datetime)))
         FROM obs g_first
         JOIN encounter e_first ON e_first.encounter_id = g_first.encounter_id AND e_first.voided = 0
             AND e_first.patient_id = p.person_id
@@ -28,7 +32,10 @@ SELECT
         WHERE g_first.person_id = p.person_id AND g_first.voided = 0
           AND g_first.concept_id = g.concept_id AND g_first.obs_group_id IS NULL
           -- After the procedure was last recorded on Procedures and Outcomes (AR-162)
-          AND e_first.encounter_datetime > COALESCE(
+          AND DATE(COALESCE((SELECT MAX(e_first_cd.value_datetime) FROM obs e_first_cd
+                    WHERE e_first_cd.encounter_id = e_first.encounter_id AND e_first_cd.voided = 0
+                      AND e_first_cd.concept_id = (SELECT concept_id FROM concept WHERE uuid = 'c3edefd2-5777-5084-b01e-fd4ca0e40162')),
+                   e_first.encounter_datetime)) > COALESCE(
               (SELECT MAX(DATE(COALESCE(pl_d.value_datetime, pl_e.encounter_datetime)))
                FROM obs pl
                JOIN encounter pl_e ON pl_e.encounter_id = pl.encounter_id AND pl_e.voided = 0
@@ -38,8 +45,11 @@ SELECT
                  AND pl.concept_id IN ((SELECT concept_id FROM concept WHERE uuid = '46f4af80-b783-59f4-beb1-81144ccf3084'),
                                        (SELECT concept_id FROM concept WHERE uuid = 'bb4a77ee-836a-57e7-a262-632fa22288d2'))
                  AND pl.value_coded = proc.value_coded)
-          + INTERVAL 1 DAY, '1900-01-01')
-    ), e.encounter_datetime))                                       AS date_added,
+          , '1900-01-01')
+    ), DATE(COALESCE((SELECT MAX(e_cd.value_datetime) FROM obs e_cd
+              WHERE e_cd.encounter_id = e.encounter_id AND e_cd.voided = 0
+                AND e_cd.concept_id = (SELECT concept_id FROM concept WHERE uuid = 'c3edefd2-5777-5084-b01e-fd4ca0e40162')),
+             e.encounter_datetime)))                                       AS date_added,
 
     MAX(addr.state_province)                                        AS district,
     -- Answers saved before the form used CIEL are core's True and False; CIEL Yes and No read by name
@@ -138,7 +148,10 @@ WHERE e.voided = 0
           AND pd.concept_id IN ((SELECT concept_id FROM concept WHERE uuid = '46f4af80-b783-59f4-beb1-81144ccf3084'),
                                     (SELECT concept_id FROM concept WHERE uuid = 'bb4a77ee-836a-57e7-a262-632fa22288d2'))
           AND pd.value_coded = proc.value_coded
-          AND DATE(COALESCE(pd_d.value_datetime, pd_e.encounter_datetime)) >= DATE(e.encounter_datetime)
+          AND DATE(COALESCE(pd_d.value_datetime, pd_e.encounter_datetime)) >= DATE(COALESCE((SELECT MAX(e_cd.value_datetime) FROM obs e_cd
+                    WHERE e_cd.encounter_id = e.encounter_id AND e_cd.voided = 0
+                      AND e_cd.concept_id = (SELECT concept_id FROM concept WHERE uuid = 'c3edefd2-5777-5084-b01e-fd4ca0e40162')),
+                   e.encounter_datetime))
     )
     -- A Procedure Type of None records that no intervention is recommended
     AND (typ.value_coded IS NULL
