@@ -117,6 +117,22 @@
 			<value>5096AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA</value>
 		</globalProperty>
 		<globalProperty>
+			<property>actcore.inr.dateTestedConcept</property>
+			<value>be9041b1-3948-5de0-a8b1-974e84b95715</value>
+		</globalProperty>
+		<globalProperty>
+			<property>actcore.procedure.dateConcept</property>
+			<value>6cbb5176-144a-576b-9b3d-c9e9d6bc5f5a</value>
+		</globalProperty>
+		<globalProperty>
+			<property>actcore.admission.dateConcept</property>
+			<value>c437c2be-0520-5920-9bd7-26104bc229a4</value>
+		</globalProperty>
+		<globalProperty>
+			<property>actcore.service.dateConcept</property>
+			<value>f287af86-af54-5c49-b716-9737c4f022b1</value>
+		</globalProperty>
+		<globalProperty>
 			<property>actcore.registryProgram</property>
 			<value>7d73e143-a550-5a9d-aecd-dd771add098d</value>
 		</globalProperty>

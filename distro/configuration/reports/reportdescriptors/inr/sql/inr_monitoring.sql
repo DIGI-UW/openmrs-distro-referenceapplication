@@ -12,6 +12,7 @@
 --   Date Updated:  be9041b1-3948-5de0-a8b1-974e84b95715
 --   INR Value:     161482AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
 -- Parameters:     @startDate, @endDate
+-- Each reading is filtered and sorted by its Date Tested, else the day the form was saved (AR-272)
 -- =============================================================================
 
 SELECT
@@ -118,11 +119,12 @@ LEFT JOIN obs inr_value_obs
 
 WHERE
     e.voided = 0
-    AND e.encounter_datetime >= @startDate
-    AND e.encounter_datetime < DATE_ADD(@endDate, INTERVAL 1 DAY)
+    AND COALESCE(inr_date_obs.value_datetime, e.encounter_datetime) >= @startDate
+    AND COALESCE(inr_date_obs.value_datetime, e.encounter_datetime) < DATE_ADD(@endDate, INTERVAL 1 DAY)
 
 ORDER BY
     pid.identifier,
+    DATE(COALESCE(inr_date_obs.value_datetime, e.encounter_datetime)),
     e.encounter_datetime,
     inr_group.obs_id
 ;

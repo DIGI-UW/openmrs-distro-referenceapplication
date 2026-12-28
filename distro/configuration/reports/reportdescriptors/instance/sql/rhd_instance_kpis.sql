@@ -57,9 +57,22 @@ SELECT
             )
         JOIN patient pat ON pat.patient_id = e.patient_id AND pat.voided = 0
         JOIN person p ON p.person_id = e.patient_id AND p.voided = 0
+        -- Dated as the export dates it (AR-272)
+        LEFT JOIN (
+            SELECT ev.encounter_id, MAX(ev.value_datetime) AS event_datetime
+            FROM obs ev
+            WHERE ev.voided = 0
+              AND ev.concept_id IN (SELECT concept_id FROM concept WHERE uuid IN (
+                      'c3edefd2-5777-5084-b01e-fd4ca0e40162', '183fb30e-b861-5b7c-806f-7118a40f2b51',
+                      '99512ab5-208e-5c37-8f7b-8f72abe2a0db', '911be530-9457-54be-8515-4bbcdb832ccb',
+                      'a85d4e63-500f-5af9-8ebd-9e1db5ddc3ed', 'be9041b1-3948-5de0-a8b1-974e84b95715',
+                      '6cbb5176-144a-576b-9b3d-c9e9d6bc5f5a', 'c437c2be-0520-5920-9bd7-26104bc229a4',
+                      'f287af86-af54-5c49-b716-9737c4f022b1'))
+            GROUP BY ev.encounter_id
+        ) ev ON ev.encounter_id = e.encounter_id
         WHERE e.voided = 0
-          AND e.encounter_datetime >= @startDate
-          AND e.encounter_datetime < DATE_ADD(@endDate, INTERVAL 1 DAY)
+          AND COALESCE(ev.event_datetime, e.encounter_datetime) >= @startDate
+          AND COALESCE(ev.event_datetime, e.encounter_datetime) < DATE_ADD(@endDate, INTERVAL 1 DAY)
     )                                                                       AS encounters,
     (SELECT COUNT(*) FROM on_registry)                                      AS active_patients,
     (
