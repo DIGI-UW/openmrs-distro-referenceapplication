@@ -3,12 +3,16 @@ uuid: "d4e5f6a7-b8c9-0123-def0-456789012cde"
 name: "RHD Encounters Export"
 description: "All RHD encounters within a date range — one row per encounter with patient, type, location and provider"
 parameters:
-  - key: startDate
-    type: java.util.Date
-    label: "Start Date"
   - key: endDate
     type: java.util.Date
     label: "End Date"
+    required: false
+    value: "${start_of_today}"
+  - key: startDate
+    type: java.util.Date
+    label: "Start Date"
+    required: false
+    value: "${endDate-12m}"
 datasets:
   - key: encountersData
     type: sql

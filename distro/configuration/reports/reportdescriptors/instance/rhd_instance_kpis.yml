@@ -3,12 +3,16 @@ uuid: "6494be01-b4ae-46af-8d7f-058a2f95c115"
 name: "RHD Instance KPIs"
 description: "The Instance dashboard's counts, as one row: RHD forms dated in the period, patients on the registry now, and how many of them carry no missing-data flag"
 parameters:
-  - key: startDate
-    type: java.util.Date
-    label: "Forms dated from"
   - key: endDate
     type: java.util.Date
     label: "Forms dated to"
+    required: false
+    value: "${start_of_today}"
+  - key: startDate
+    type: java.util.Date
+    label: "Forms dated from"
+    required: false
+    value: "${endDate-6d}"
 datasets:
   - key: instanceKpis
     type: sql

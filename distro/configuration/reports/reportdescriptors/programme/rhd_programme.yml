@@ -6,9 +6,13 @@ parameters:
   - key: startDate
     type: java.util.Date
     label: "Period from"
+    required: false
+    value: "${end_of_last_month+1ms}"
   - key: endDate
     type: java.util.Date
     label: "Period to"
+    required: false
+    value: "${start_of_last_month+2m-1d}"
   - key: cardiacClinic
     type: java.lang.String
     label: "Cardiac clinic (location uuid)"
