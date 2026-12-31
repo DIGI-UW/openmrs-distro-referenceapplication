@@ -43,7 +43,16 @@ jobs:
         run: docker compose -f ./tests/e2e/docker-compose-build.yml up -d
 
       - name: Wait for the backend to start
-        run: while [[ "$(curl -s -o /dev/null -w ''%{http_code}'' http://localhost/openmrs/login.htm)" != "200" ]]; do sleep 10; done
+        # Ends before the job's timeout so the failure() log steps run: a cancelled job skips them.
+        run: |
+          deadline=$((SECONDS + 25 * 60))
+          until [[ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost/openmrs/login.htm)" == "200" ]]; do
+            if (( SECONDS >= deadline )); then
+              echo "::error::The backend did not serve login.htm within 25 minutes"
+              exit 1
+            fi
+            sleep 10
+          done
 
       - name: Commit and export Containers
         run: bash ./tests/e2e/commit_and_export_images.sh
