@@ -1,0 +1,25 @@
+name: tmp timeout probe
+on: pull_request
+jobs:
+  job-timeout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - run: sleep 120
+      - if: failure()
+        run: echo RAN-failure
+      - if: cancelled()
+        run: echo RAN-cancelled
+      - if: failure() || cancelled()
+        run: echo RAN-failure-or-cancelled
+      - if: always()
+        run: echo RAN-always
+  step-timeout:
+    runs-on: ubuntu-latest
+    steps:
+      - timeout-minutes: 1
+        run: sleep 120
+      - if: failure()
+        run: echo RAN-failure
+      - if: cancelled()
+        run: echo RAN-cancelled
